@@ -52,6 +52,7 @@
 - **配置与存储**: `YamlConfigServiceTests.cs`、`ClassManagerTests.cs`、`CustomsStoreTests.cs`
 - **音频服务**: `AudioSourceResolverTests.cs`、`AudioFaderTests.cs`、`AudioLoopProviderTests.cs`（纯逻辑，不打开音频设备）
 - **资源与系统**: `EmbeddedResourceTests.cs`、`WindowsSystemTests.cs`、`UpdateServiceTests.cs`
+- **启动器主题**: `LauncherThemeBuilderTests.cs`（主导色提取、颜色派生、主题兜底）
 - **视图与几何**: `ArcGeometryTests.cs`、`FloatingButtonWindowTests.cs`、`LastResultPresenterTests.cs`、`LastResultWindowTests.cs`、`LrwVisualThemeTests.cs`
 
 ---

@@ -156,6 +156,7 @@
                 <ItemsControl x:Name="ResultList">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
+                            <!-- 两列定宽平铺：卡片 134 + 边距 3×2 → 每列 140，合计 280，内容区 286，两侧各余 3 呼吸空间 -->
                             <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>

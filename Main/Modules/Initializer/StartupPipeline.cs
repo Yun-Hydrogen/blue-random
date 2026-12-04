@@ -52,6 +52,12 @@ public static class StartupPipeline
         splash.UpdateProgress(5, "正在初始化蔚蓝点名...");
         AppLogger.Initialize(userDataDir);
         AppLogger.Info("Pipeline", $"Blue Random 启动，运行基目录: {baseDir}");
+
+        // 启动器主题由 Initializer 自行构建（加载立绘、提取主导色、派生配色），
+        // 视图层只消费结果，不向其它模块索取任何素材。
+        // 放在日志初始化之后，确保素材加载或提色失败时能被记录。
+        splash.ApplyTheme(LauncherThemeBuilder.Build(baseDir, AppVersion.Codename));
+
         await Task.Delay(180); // 平滑视觉过渡
         splash.UpdateProgress(10, "初始化应用程序结束");
 

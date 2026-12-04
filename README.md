@@ -97,6 +97,7 @@ Resources
   │   ├─app.ico 
   │   ├─Arona_Empty.png   Blue Archive 游戏内UI资源 版权归其所有方
   │   ├─BlueRandom.png
+  │   ├─launcher.png      Blue Archive 游戏内立绘资源 版权归其所有方（启动器背景）
   │   ├─Letter_Rainbow.png        Blue Archive 游戏内UI资源 版权归其所有方
   │   ├─Letter_Gold.png        Blue Archive 游戏内UI资源 版权归其所有方
   │   ├─Letter_Blue.png        Blue Archive 游戏内UI资源 版权归其所有方

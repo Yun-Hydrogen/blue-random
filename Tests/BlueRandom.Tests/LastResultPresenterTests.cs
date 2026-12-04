@@ -28,13 +28,16 @@ public class LastResultPresenterTests
         Assert.Single(rows);
         var row = rows[0];
         Assert.Equal("砂狼白子", row.Name);
-        Assert.Equal(286, row.BlockWidth);
+        Assert.Equal(LastResultPresenter.ContentWidth, row.BlockWidth);
         Assert.Equal(46, row.BlockHeight);
         Assert.Equal(18, row.FontSize);
     }
 
+    /// <summary>
+    /// 多人时所有姓名片必须等宽（不随名字长短伸缩），保证两列整齐贴合。
+    /// </summary>
     [Fact]
-    public void BuildRows_MultipleStudents_ScalesBlockWidthByNameLength()
+    public void BuildRows_MultipleStudents_UsesUniformFixedWidth()
     {
         var students = new List<CalledStudent>
         {
@@ -47,34 +50,27 @@ public class LastResultPresenterTests
         var rows = LastResultPresenter.BuildRows(students, 0.8);
 
         Assert.Equal(4, rows.Count);
-        Assert.Equal(96, rows[0].BlockWidth);
-        Assert.Equal(110, rows[1].BlockWidth);
-        Assert.Equal(126, rows[2].BlockWidth);
-        Assert.Equal(140, rows[3].BlockWidth);
-
-        // 验证卡片长度随名字递增
-        Assert.True(rows[0].BlockWidth < rows[1].BlockWidth);
-        Assert.True(rows[1].BlockWidth < rows[2].BlockWidth);
-        Assert.True(rows[2].BlockWidth < rows[3].BlockWidth);
-
         foreach (var row in rows)
         {
+            Assert.Equal(LastResultPresenter.MultiColumnBlockWidth, row.BlockWidth);
             Assert.Equal(40, row.BlockHeight);
             Assert.Equal(15.5, row.FontSize);
-            Assert.InRange(row.BlockWidth, 96, 140);
         }
     }
 
-    [Theory]
-    [InlineData("白子", 96)]
-    [InlineData("阿罗娜", 110)]
-    [InlineData("早濑优香", 126)]
-    [InlineData("浅黄无月酱", 140)]
-    [InlineData("超级无敌大聪明名字", 140)]
-    public void ComputeBlockWidth_MapsNameLengthToBoundedWidth(string name, double expectedWidth)
+    /// <summary>
+    /// 两列定宽两卡片 + 边距必须不超过内容区宽度，且两侧保留少量呼吸空间。
+    /// </summary>
+    [Fact]
+    public void MultiColumnWidth_FitsTwoColumnsWithBreathingRoom()
     {
-        double w = LastResultPresenter.ComputeBlockWidth(name);
-        Assert.Equal(expectedWidth, w);
+        const double itemMargin = 3;   // DataTemplate 中 Margin="3"
+        double twoColumns = (LastResultPresenter.MultiColumnBlockWidth + itemMargin * 2) * 2;
+
+        Assert.True(twoColumns <= LastResultPresenter.ContentWidth,
+            $"两列总宽 {twoColumns} 不应超过内容区 {LastResultPresenter.ContentWidth}");
+        double leftover = LastResultPresenter.ContentWidth - twoColumns;
+        Assert.InRange(leftover, 0, 12); // 贴合但不拥挤：两侧合计留白不超过 12
     }
 
     [Theory]

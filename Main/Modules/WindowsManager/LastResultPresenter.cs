@@ -17,6 +17,17 @@ namespace BlueRandom.Modules.WindowsManager;
 /// </summary>
 internal static class LastResultPresenter
 {
+    /// <summary>
+    /// 卡片内容区可用宽度：RootCard 宽 320 − 边框 3×2 − 内边距 14×2 = 286。
+    /// </summary>
+    public const double ContentWidth = 286;
+
+    /// <summary>多人时每张姓名片的固定宽度（两列平铺：2×(134+6) = 280，两侧各余 3 作为呼吸空间）。</summary>
+    public const double MultiColumnBlockWidth = 134;
+
+    /// <summary>单人时姓名片占满整行。</summary>
+    public const double SingleBlockWidth = ContentWidth;
+
     public static List<LastResultRow> BuildRows(IReadOnlyList<CalledStudent> students, double opacity = 1.0)
     {
         var rows = new List<LastResultRow>(students.Count);
@@ -25,7 +36,7 @@ internal static class LastResultPresenter
         foreach (var student in students)
         {
             var (bgBrush, borderBrush) = PaletteFor(student.LetterColor, opacity);
-            double width = single ? 286 : ComputeBlockWidth(student.Name);
+            double width = single ? SingleBlockWidth : MultiColumnBlockWidth;
             double height = single ? 46 : 40;
             double fontSize = single ? 18 : 15.5;
 
@@ -41,24 +52,6 @@ internal static class LastResultPresenter
             });
         }
         return rows;
-    }
-
-    /// <summary>
-    /// 根据学生姓名视觉字符长度自适应计算方块卡片宽度（96 ~ 140 DIP），
-    /// 两列瀑布流排版下卡片长度依姓名长短自适应伸缩，且每行至多容纳 2 张卡片，绝不挤压成三列。
-    /// </summary>
-    public static double ComputeBlockWidth(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return 96;
-
-        double visualLength = 0;
-        foreach (char c in name)
-        {
-            visualLength += (c > 127) ? 16.0 : 9.5;
-        }
-
-        // 基础内外边距约 62 DIP，梯度映射在 [96, 140] 区间内
-        return Math.Round(Math.Clamp(visualLength + 62, 96, 140));
     }
 
     /// <summary>根据信封品阶生成用于姓名左侧圆点的发光渐变颜色。</summary>
@@ -145,7 +138,7 @@ public sealed class LastResultRow
     public Brush BadgeBrush { get; init; } = Brushes.Transparent;
     public Brush BackgroundBrush { get; init; } = Brushes.Transparent;
     public Brush BorderBrush { get; init; } = Brushes.Transparent;
-    public double BlockWidth { get; init; } = 140;
+    public double BlockWidth { get; init; } = LastResultPresenter.MultiColumnBlockWidth;
     public double BlockHeight { get; init; } = 44;
     public double FontSize { get; init; } = 15.5;
 }

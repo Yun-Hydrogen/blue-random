@@ -3,6 +3,8 @@
 ## 概述
 `ResourceProvider` 模块位于 `Main/Modules/ResourceProvider`，是 Blue Random 的静态资产全内存缓存托管中心与用户自定义多媒体素材管理引擎。本模块提供零磁盘落盘、零 IO 延迟的 WebUI 前端产物托管、WPF 原生位图与信封素材预加载、GDI+ 私有动态字体表注入（`UI.ttf` 南西新圆体）、用户自定义图标/音频存储去重（`CustomsStore`）以及平滑图标回退解析器（`CustomIconLoader`）。
 
+> 本模块**只负责资源的缓存与检索**，不承担任何主题色提取、配色推导或启动器专属素材的加载——这些属于 Initializer 的启动准备工作（见 [Initializer](./Initializer.md) 的 `LauncherThemeBuilder`）。
+
 ---
 
 ## 功能清单
@@ -79,4 +81,5 @@
   - `LoadCustomIcon(string? customIconId)` / `ResolveButtonIcon(string? customIconId)`: 传入自定义图标唯一标识符，**返回值** (`ImageSource?`) 为已完成解码、可跨线程共享的安全图标位图。
 - **4. 注意事项**:
   - 解码过程包含完整的 `try-catch` 防护，若用户上传的图像文件损坏或格式不兼容，自动打印警告日志并优雅回退为内置图标，绝不阻塞应用启动或悬浮球呈现。
+
 

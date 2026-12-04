@@ -1,7 +1,9 @@
 # Initializer 模块说明文档
 
 ## 概述
-`Initializer` 模块位于 `Main/Modules/Initializer`，是 Blue Random 应用程序的启动编排中枢与 Windows 底层系统特权服务中心。其主要职责包括执行六阶段启动流水线（`StartupPipeline`）、处理管理员权限与 UIAccess 权限提权判断、定位并提取嵌入式原生动态链接库 `uiaccess.dll`、以及基于 Windows 任务计划程序实现开机免 UAC 静默自启。
+`Initializer` 模块位于 `Main/Modules/Initializer`，是 Blue Random 应用程序的启动编排中枢与 Windows 底层系统特权服务中心。其主要职责包括执行六阶段启动流水线（`StartupPipeline`）、构建启动器主题（`LauncherThemeBuilder`）、处理管理员权限与 UIAccess 权限提权判断、定位并提取嵌入式原生动态链接库 `uiaccess.dll`、以及基于 Windows 任务计划程序实现开机免 UAC 静默自启。
+
+> **架构定位**：Initializer 是「准备者与派发者」——它在自身内部完成一切启动期准备工作（包括素材加载与配色推导），然后把成品交给各模块与视图。它**不应反向向其它模块索取内容**；视图层（如 `SplashWindow`）也只消费 Initializer 交付的结果，不自行获取资源。
 
 ---
 
@@ -22,7 +24,26 @@
 
 ---
 
-### 2. 管理员权限检查与提权 (`WindowsSystemService.HandleAdminElevation`)
+### 2. 启动器主题构建子模块 (`LauncherThemeBuilder` / `LauncherTheme`)
+- **1. 标题**: 启动器主题准备
+- **2. 用途**: 在启动流水线 Stage 0 中一次性完成启动画面所需的全部准备工作：**自行**从磁盘或程序集嵌入资源加载背景立绘与 Logo、从立绘中提取视觉主导色、派生出整套配色，最终产出只读的 `LauncherTheme` 数据包交给 `SplashWindow` 呈现。
+- **3. 参数**:
+  - `LauncherThemeBuilder.Build(string baseDir, string codename)`: 构建主题，返回 `LauncherTheme`。任何素材加载或配色计算失败都不会抛出，而是逐级降级为兜底主题。
+  - `LauncherThemeBuilder.LoadImage(string baseDir, string fileName)`: 加载并冻结单张图片（磁盘优先，回退程序集嵌入资源）。
+  - `LauncherThemeBuilder.ExtractThemeColor(BitmapSource? source)`: 提取主导色。按色相分 36 桶统计直方图，仅纳入不透明（`A≥140`）、非过暗/过亮（`L∈[0.12,0.92]`）、饱和度 ≥ 0.28 的像素，并以饱和度加权；取权重最高桶求均值后规范到强调色区间（S 0.50~0.82，L 0.46~0.60）。
+  - `LauncherThemeBuilder.Lighten/Darken/Mix/WithAlpha` 与 `RgbToHsl/HslToRgb`: 颜色派生与色彩空间转换工具。
+  - **返回值**: `LauncherTheme`，包含 `Codename`、`Artwork`、`Logo` 与派生配色（`Accent`、`AccentDeep`、`SurfaceTint`、`BadgeFill`、`BadgeBorder`、`TrackTint`、`AuraTint`）。
+- **4. 注意事项**:
+  - **自给自足**：本构建器不依赖 `ResourceCache` 等其它模块，图片由自己从磁盘/嵌入资源读取——Initializer 的职责是准备好一切并交付，而非反向依赖。
+  - **提取性能**：内部按约 2 万采样点自适应步进（`step = √(w·h/20000)`），1770×2055 的立绘也能在启动首帧完成提取而不卡顿。
+  - **配色派生规则集中在 `LauncherTheme.BuildFromAccent`**：强调色轻微提亮（`Lighten 0.06`）保证浅底可读性、投影用 `Darken 0.18`、底板微染用 `Mix(White, accent, 0.055)`，徽标/轨道/光晕分别使用不同透明度的同色系。
+  - **兜底**：位图无效、全为灰白或加载异常时回退到 `LauncherTheme.FallbackAccent`（经典蔚蓝 `#128AFA`），启动流程不受影响。
+  - 对本项目 `launcher.png` 实测提取结果为樱花粉 `#DE548D`（色相 335°），与角色立绘视觉印象吻合。
+  - 调用时机：`StartupPipeline` 在 `AppLogger.Initialize` 之后构建主题，确保素材加载或提色失败能被记录。
+
+---
+
+### 3. 管理员权限检查与提权 (`WindowsSystemService.HandleAdminElevation`)
 - **1. 标题**: `WindowsSystemService.HandleAdminElevation`
 - **2. 用途**: 检查当前进程是否具备 Windows 管理员权限。若未具备且用户配置要求提权，则通过 `runas` 动词唤起 UAC 授权弹窗重启本程序。
 - **3. 参数**:
@@ -35,7 +56,7 @@
 
 ---
 
-### 3. UIAccess 特权置顶检查与提权 (`WindowsSystemService.HandleUiAccessElevation`)
+### 4. UIAccess 特权置顶检查与提权 (`WindowsSystemService.HandleUiAccessElevation`)
 - **1. 标题**: `WindowsSystemService.HandleUiAccessElevation`
 - **2. 用途**: 突破标准 Windows 桌面窗口 Z-Order 限制。利用嵌入的 `uiaccess.dll`（`StartUIAccessProcess`）将本进程令牌赋予 `UIAccess=true`，使悬浮按钮与结果浮窗能够置顶于管理员权限软件、任务管理器及全屏窗口之上。
 - **3. 参数**:
@@ -48,7 +69,7 @@
 
 ---
 
-### 4. 定位与提取 UIAccess 原生动态库 (`WindowsSystemService.GetUiAccessDllPath` / `DoesUiAccessDllExist`)
+### 5. 定位与提取 UIAccess 原生动态库 (`WindowsSystemService.GetUiAccessDllPath` / `DoesUiAccessDllExist`)
 - **1. 标题**: `WindowsSystemService.GetUiAccessDllPath` 与 `DoesUiAccessDllExist`
 - **2. 用途**: 探测本地磁盘或从程序集清单资源 `BlueRandom.uiaccess.dll` 提取 `uiaccess.dll` 至 `~/.blue random/uiaccess.dll`，并通过静态构造函数注册的 `NativeLibrary.SetDllImportResolver` 供 P/Invoke 动态加载。
 - **3. 参数**:
@@ -59,7 +80,7 @@
 
 ---
 
-### 5. 创建免 UAC 开机自启任务 (`WindowsSystemService.CreateStartupTask`)
+### 6. 创建免 UAC 开机自启任务 (`WindowsSystemService.CreateStartupTask`)
 - **1. 标题**: `WindowsSystemService.CreateStartupTask`
 - **2. 用途**: 通过 Windows 任务计划程序（`schtasks.exe`）创建或覆盖登录自启计划任务，支持以最高权限（`/rl highest`）静默启动，避免开机触发 UAC 提权弹窗。
 - **3. 参数**:
@@ -72,7 +93,7 @@
 
 ---
 
-### 6. Win32 原生置顶状态刷新 (`WindowsSystemService.RefreshTopMost`)
+### 7. Win32 原生置顶状态刷新 (`WindowsSystemService.RefreshTopMost`)
 - **1. 标题**: `WindowsSystemService.RefreshTopMost`
 - **2. 用途**: 封装 Win32 API `SetWindowPos` 与 `BringWindowToTop`，强制将目标窗口 HWND 设置为 `HWND_TOPMOST`，解除 Windows 系统因全屏切换或焦点争抢导致的窗口下沉。
 - **3. 参数**:
