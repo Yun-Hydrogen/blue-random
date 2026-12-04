@@ -121,8 +121,7 @@
           @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,lastResultAutoCloseSeconds:$event})"
         />
       </rizui_cfgrow>
-      <rizui_infobox text="暂留浮窗会在下一次抽取开始时自动隐藏，抽取结束后从屏幕右缘滑入重新显示；关闭开关会立即滑出隐藏。自动关闭进度条从每次显示时开始计时。" />
-    </rizui_card>
+  </rizui_card>
 
     <!--
       三、音效控制
@@ -138,7 +137,7 @@
           <rizui_button text="移除" l-icon="fa-solid fa-trash" danger @click="removeGachaSound" :disabled="!hasGachaSound" />
           <input ref="gachaFileInput" type="file" accept="audio/*" @change="handleGachaPick" style="display:none" />
         </div>
-        <rizui_infobox text="支持mp3/ogg/wav/m4a/flac等常见音频,音频将以 Base64 存储到配置文件中" style="margin-top: 20px;"/>
+        <rizui_infobox text="支持 mp3 / wav / ogg / flac / m4a / aac（opus 与 webm 暂不支持）,音频将以 Base64 存储到配置文件中" style="margin-top: 20px;"/>
       </rizui_cfgrow>
 
       <!-- 抽取音效开关（未上传时禁用） -->
@@ -147,7 +146,7 @@
       </rizui_cfgrow>
       <!-- 音效音量 -->
       <rizui_cfgrow label="抽取音效音量" hint="提示音的响度百分比" :disabled="!hasGachaSound">
-        <rizui_slider :model-value="pickResultDialog.soundVolume || 80" :min="0" :max="100" :color="tabTheme" display="%" @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,soundVolume:$event})" />
+        <rizui_slider :model-value="pickResultDialog.soundVolume ?? 80" :min="0" :max="100" :color="tabTheme" display="%" @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,soundVolume:$event})" />
       </rizui_cfgrow>
       <!-- BGM 资源：上传 / 移除（存于 customs/ 目录，默认无背景音乐） -->
       <rizui_cfgrow label="背景音乐" :hint="bgmHint" stack>
@@ -157,7 +156,7 @@
           <rizui_button text="移除" l-icon="fa-solid fa-trash" danger @click="removeBgm" :disabled="!hasBgm" />
           <input ref="bgmFileInput" type="file" accept="audio/*" @change="handleBgmPick" style="display:none" />
         </div>
-          <rizui_infobox text="支持mp3/ogg/wav/m4a/flac等常见音频,音频将以 Base64 存储到配置文件中" style="margin-top: 20px;"/>
+          <rizui_infobox text="支持 mp3 / wav / ogg / flac / m4a / aac（opus 与 webm 暂不支持）,音频将以 Base64 存储到配置文件中" style="margin-top: 20px;"/>
       </rizui_cfgrow>
 
       <!-- BGM 开关（未上传时禁用） -->
@@ -166,7 +165,7 @@
       </rizui_cfgrow>
       <!-- BGM 音量 -->
       <rizui_cfgrow label="抽取音乐音量" hint="背景音乐的响度百分比" :disabled="!hasBgm">
-        <rizui_slider :model-value="pickResultDialog.musicVolume || 60" :min="0" :max="100" :color="tabTheme" display="%" @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,musicVolume:$event})" />
+        <rizui_slider :model-value="pickResultDialog.musicVolume ?? 60" :min="0" :max="100" :color="tabTheme" display="%" @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,musicVolume:$event})" />
       </rizui_cfgrow>
       <!-- BGM 起始秒数，时间轴 max 跟随音乐时长 -->
       <rizui_cfgrow label="播放起始位置" :hint="'BGM 从指定秒数开始播放（' + formatTime(bgmStartClamped) + ' / ' + formatTime(bgmDuration) + '）'" stack :disabled="!hasBgm">
@@ -180,7 +179,7 @@
       </rizui_cfgrow>
       <!-- BGM 淡入淡出渐变秒数 -->
       <rizui_cfgrow label="淡入淡出时长" hint="BGM 开始和结束时的渐变过渡秒数" :disabled="!hasBgm">
-        <rizui_slider :model-value="pickResultDialog.bgmFadeDuration || 1.5" :min="0.5" :max="5" :step="0.1" :color="tabTheme" :display-value="(pickResultDialog.bgmFadeDuration || 1.5).toFixed(1) + 's'" @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,bgmFadeDuration:$event})" />
+        <rizui_slider :model-value="pickResultDialog.bgmFadeDuration ?? 1.5" :min="0.5" :max="5" :step="0.1" :color="tabTheme" :display-value="(pickResultDialog.bgmFadeDuration ?? 1.5).toFixed(1) + 's'" @update:model-value="$emit('update:pickResultDialog',{...pickResultDialog,bgmFadeDuration:$event})" />
       </rizui_cfgrow>
     </rizui_card>
   </div>
@@ -233,6 +232,174 @@ function formatTime(sec) {
   return `${m}:${String(rs).padStart(2, '0')}`
 }
 
+/* ============================================================================
+ * WebAudio 试听引擎（BGM 与抽取音效共用）
+ *
+ * 为什么不再用裸 HTMLAudioElement：
+ *   1. audio.volume 只能整体赋值，无法做平滑淡入淡出；
+ *   2. 播放中修改音量不会实时生效，必须停止后重播；
+ *   3. audio.volume 是线性振幅，低音量段听感变化过陡。
+ * WebAudio 可用 GainNode 的线性/指数 ramp 精确控制包络，并与后端
+ * AudioFader.PercentToGain 的平方律保持一致。
+ * ========================================================================== */
+
+/* 单例 AudioContext（懒创建，必须在用户手势内首次创建/恢复） */
+let previewCtx = null
+/* 当前正在播放的 source 与增益节点 */
+let previewSource = null
+let previewGain = null
+/* 已解码音频缓存：key = customId，value = AudioBuffer */
+const previewBufferCache = new Map()
+/* 当前试听归属：'bgm' | 'gacha' | null */
+let previewOwner = null
+
+/**
+ * 百分比 → 线性增益，与后端 `AudioFader.PercentToGain` 保持一致（平方律）。
+ * @param {number} percent - 音量百分比（0-100）
+ * @returns {number} 线性增益（0-1）
+ */
+function percentToGain(percent) {
+  const p = Math.max(0, Math.min(100, Number(percent) || 0)) / 100
+  return p * p
+}
+
+/**
+ * 确保 AudioContext 可用；首次调用需处于用户手势内，否则 Chromium 会挂起。
+ * @returns {Promise<AudioContext>}
+ */
+async function ensureAudioContext() {
+  if (!previewCtx) {
+    const Ctor = window.AudioContext || window.webkitAudioContext
+    previewCtx = new Ctor()
+  }
+  if (previewCtx.state === 'suspended') {
+    try { await previewCtx.resume() } catch (_) { /* 忽略恢复失败 */ }
+  }
+  return previewCtx
+}
+
+/**
+ * 将 data URL 解码为 AudioBuffer，并按 customId 缓存，避免重复解码。
+ * @param {string} dataUrl - 音频 Data URL
+ * @param {string} cacheKey - 缓存键（customId）
+ * @returns {Promise<AudioBuffer>}
+ */
+async function decodePreviewBuffer(dataUrl, cacheKey) {
+  if (cacheKey && previewBufferCache.has(cacheKey)) {
+    return previewBufferCache.get(cacheKey)
+  }
+  const ctx = await ensureAudioContext()
+  const response = await fetch(dataUrl)
+  const arrayBuffer = await response.arrayBuffer()
+  const audioBuffer = await ctx.decodeAudioData(arrayBuffer)
+  if (cacheKey) previewBufferCache.set(cacheKey, audioBuffer)
+  return audioBuffer
+}
+
+/**
+ * 停止当前试听，可按淡出时长平滑渐出后再切断。
+ * @param {number} [fadeSec=0] - 淡出秒数；0 表示立即停止
+ */
+function stopPreviewWithFade(fadeSec = 0) {
+  if (!previewSource || !previewCtx) {
+    resetOwnerState(null)
+    return
+  }
+  const ctx = previewCtx
+  const src = previewSource
+  const gain = previewGain
+  const prevOwner = previewOwner
+  previewSource = null
+  previewGain = null
+  previewOwner = null
+
+  try {
+    if (gain && fadeSec > 0) {
+      const now = ctx.currentTime
+      gain.gain.cancelScheduledValues(now)
+      gain.gain.setValueAtTime(gain.gain.value, now)
+      gain.gain.linearRampToValueAtTime(0, now + fadeSec)
+      src.stop(now + fadeSec + 0.02)
+    } else {
+      src.stop()
+    }
+  } catch (_) {
+    /* 已停止则忽略 */
+  }
+  resetOwnerState(prevOwner)
+}
+
+/* 按归属复位对应试听按钮的播放状态 */
+function resetOwnerState(owner) {
+  if (owner === 'bgm') previewPlaying.value = false
+  else if (owner === 'gacha') gachaPreviewPlaying.value = false
+  else {
+    previewPlaying.value = false
+    gachaPreviewPlaying.value = false
+  }
+}
+
+/**
+ * 播放一段已解码音频，带淡入与起始位置。
+ * @param {'bgm'|'gacha'} owner - 归属（决定读取哪组音量/淡变配置）
+ * @param {AudioBuffer} buffer - 已解码音频
+ * @param {number} startSec - 起始播放位置（秒）
+ * @param {number} volumePercent - 目标音量百分比
+ * @param {number} fadeInSec - 淡入秒数
+ * @param {() => void} onEnded - 播放结束回调
+ */
+async function playPreviewBuffer(owner, buffer, startSec, volumePercent, fadeInSec, onEnded) {
+  const ctx = await ensureAudioContext()
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.loop = false
+
+  const gain = ctx.createGain()
+  source.connect(gain)
+  gain.connect(ctx.destination)
+
+  previewSource = source
+  previewGain = gain
+  previewOwner = owner
+
+  const target = percentToGain(volumePercent)
+  const now = ctx.currentTime
+  gain.gain.cancelScheduledValues(now)
+  if (fadeInSec > 0) {
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(target, now + fadeInSec)
+  } else {
+    gain.gain.setValueAtTime(target, now)
+  }
+
+  source.onended = () => {
+    /* 仅当仍是当前 source 时复位（避免旧实例回调干扰新播放） */
+    if (previewSource === source) {
+      previewSource = null
+      previewGain = null
+      previewOwner = null
+      onEnded?.()
+    }
+  }
+
+  const offset = Math.max(0, Math.min(Number(startSec) || 0, Math.max(0, buffer.duration - 0.05)))
+  source.start(now, offset)
+}
+
+/**
+ * 运行期平滑更新当前试听的目标音量（防爆音的短 ramp）。
+ * @param {number} volumePercent - 新的音量百分比
+ */
+function applyLiveVolume(volumePercent) {
+  if (!previewGain || !previewCtx || !previewSource) return
+  const ctx = previewCtx
+  const target = percentToGain(volumePercent)
+  const now = ctx.currentTime
+  previewGain.gain.cancelScheduledValues(now)
+  previewGain.gain.setValueAtTime(previewGain.gain.value, now)
+  previewGain.gain.linearRampToValueAtTime(target, now + 0.08)
+}
+
 /* ---- BGM 管理：上传 / 时长同步 / 试听 ---- */
 
 /* 当前 BGM 资源信息（从 customs/ 拉取：id、文件名、时长） */
@@ -243,8 +410,7 @@ const bgmPreviewUrl = ref('')
 const bgmUploading = ref(false)
 /* 隐藏的音频文件选择框（供 rizui_button 触发） */
 const bgmFileInput = ref(null)
-/* 试听 Audio 实例与播放状态 */
-const previewAudio = ref(null)
+/* 试听播放状态（音频实例由 WebAudio 引擎统一管理） */
 const previewPlaying = ref(false)
 
 /* 是否已上传背景音乐（决定 BGM 调整项是否可用） */
@@ -343,7 +509,7 @@ async function handleBgmPick(e) {
   const file = e.target.files[0]
   if (!file) return
   const ext = (file.name.split('.').pop() || '').toLowerCase()
-  const audioExts = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'aac', 'opus', 'webm']
+  const audioExts = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'aac']
   if (!audioExts.includes(ext) && !String(file.type || '').startsWith('audio/')) {
     console.error('不支持的音频格式:', file.name, file.type)
     e.target.value = ''
@@ -375,7 +541,7 @@ async function handleBgmPick(e) {
           fileName: file.name || 'bgm',
           duration: Math.round(duration * 10) / 10
         }
-        emit('update:pickResultDialog', { ...props.pickResultDialog, bgmCustomId: res.id })
+        emit('update:pickResultDialog', { ...props.pickResultDialog, bgmCustomId: res.id, playMusic: true })
       } else {
         console.error('暂存背景音乐失败', res)
       }
@@ -395,29 +561,41 @@ async function handleBgmPick(e) {
  */
 function removeBgm() {
   stopPreview()
+  const oldId = props.pickResultDialog.bgmCustomId
   bgmInfo.value = null
   bgmPreviewUrl.value = ''
-  emit('update:pickResultDialog', { ...props.pickResultDialog, bgmCustomId: '', playMusic: false })
+  /* 仅解除引用，保留播放开关状态；同时清理磁盘上的旧资源，避免下次启动被自动回绑复活 */
+  emit('update:pickResultDialog', { ...props.pickResultDialog, bgmCustomId: '' })
+  if (oldId) window.configPanelApi?.deleteCustom?.({ id: oldId })
 }
 
 /**
- * 切换背景音乐试听回放。
+ * 切换背景音乐试听回放（WebAudio 实现，支持淡入与起始位置）。
  */
 async function previewBgm() {
   if (previewPlaying.value) { stopPreview(); return }
   if (!props.pickResultDialog.bgmCustomId) return
   if (!bgmPreviewUrl.value) await loadBgmInfo()
   if (!bgmPreviewUrl.value) return
+
+  // 若音效试听正在播放，先切断，避免两条试听叠加
+  stopPreviewWithFade(0)
+
   try {
-    const audio = previewAudio.value || (previewAudio.value = new Audio())
-    audio.src = bgmPreviewUrl.value
-    audio.loop = false
-    audio.currentTime = Number(bgmStartClamped.value) || 0
-    audio.volume = Math.max(0.01, Math.min(1, (props.pickResultDialog.musicVolume || 60) / 100))
-    await audio.play().catch(() => {})
+    const buffer = await decodePreviewBuffer(bgmPreviewUrl.value, props.pickResultDialog.bgmCustomId)
+    const fadeSec = Math.max(0, Number(props.pickResultDialog.bgmFadeDuration) || 0)
+    await playPreviewBuffer(
+      'bgm',
+      buffer,
+      Number(bgmStartClamped.value) || 0,
+      props.pickResultDialog.musicVolume ?? 60,
+      fadeSec,
+      () => { previewPlaying.value = false }
+    )
     previewPlaying.value = true
-    audio.onended = () => { previewPlaying.value = false }
-  } catch { /* 忽略音频加载错误 */ }
+  } catch (e) {
+    console.error('背景音乐试听失败', e)
+  }
 }
 
 /* ---- 抽取音效管理：上传 / 试听（与 BGM 同一 customs 资源机制） ---- */
@@ -430,8 +608,7 @@ const gachaPreviewUrl = ref('')
 const gachaUploading = ref(false)
 /* 隐藏的音频文件选择框 */
 const gachaFileInput = ref(null)
-/* 试听 Audio 实例与播放状态 */
-const gachaPreviewAudio = ref(null)
+/* 试听播放状态（音频实例由 WebAudio 引擎统一管理） */
 const gachaPreviewPlaying = ref(false)
 
 /* 是否已上传抽取音效（决定开关/音量是否可用） */
@@ -476,7 +653,7 @@ async function handleGachaPick(e) {
   const file = e.target.files[0]
   if (!file) return
   const ext = (file.name.split('.').pop() || '').toLowerCase()
-  const audioExts = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'aac', 'opus', 'webm']
+  const audioExts = ['mp3', 'ogg', 'wav', 'm4a', 'flac', 'aac']
   if (!audioExts.includes(ext) && !String(file.type || '').startsWith('audio/')) {
     console.error('不支持的音频格式:', file.name, file.type)
     e.target.value = ''
@@ -502,7 +679,7 @@ async function handleGachaPick(e) {
       if (res?.ok && res.id) {
         /* 同步写入信息：文本框立即显示文件名 */
         gachaInfo.value = { id: res.id, fileName: file.name || 'gacha-sound' }
-        emit('update:pickResultDialog', { ...props.pickResultDialog, gachaSoundCustomId: res.id })
+        emit('update:pickResultDialog', { ...props.pickResultDialog, gachaSoundCustomId: res.id, defaultPlayGachaSound: true })
       } else {
         console.error('暂存抽取音效失败', res)
       }
@@ -522,58 +699,79 @@ async function handleGachaPick(e) {
  */
 function removeGachaSound() {
   stopGachaPreview()
+  const oldId = props.pickResultDialog.gachaSoundCustomId
   gachaInfo.value = null
   gachaPreviewUrl.value = ''
-  emit('update:pickResultDialog', { ...props.pickResultDialog, gachaSoundCustomId: '', defaultPlayGachaSound: false })
+  /* 仅解除引用，保留播放开关状态；同时清理磁盘上的旧资源，避免下次启动被自动回绑复活 */
+  emit('update:pickResultDialog', { ...props.pickResultDialog, gachaSoundCustomId: '' })
+  if (oldId) window.configPanelApi?.deleteCustom?.({ id: oldId })
 }
 
 /**
- * 试听自定义抽取音效。
+ * 试听自定义抽取音效（WebAudio 实现，支持音量实时生效）。
  */
 async function previewGachaSound() {
   if (gachaPreviewPlaying.value) { stopGachaPreview(); return }
   if (!props.pickResultDialog.gachaSoundCustomId) return
   if (!gachaPreviewUrl.value) await loadGachaInfo()
   if (!gachaPreviewUrl.value) return
+
+  // 若背景音乐试听正在播放，先切断，避免两条试听叠加
+  stopPreviewWithFade(0)
+
   try {
-    const audio = gachaPreviewAudio.value || (gachaPreviewAudio.value = new Audio())
-    audio.src = gachaPreviewUrl.value
-    audio.loop = false
-    audio.volume = Math.max(0.01, Math.min(1, (props.pickResultDialog.soundVolume || 80) / 100))
-    await audio.play().catch(() => {})
+    const buffer = await decodePreviewBuffer(gachaPreviewUrl.value, props.pickResultDialog.gachaSoundCustomId)
+    await playPreviewBuffer(
+      'gacha',
+      buffer,
+      0,
+      props.pickResultDialog.soundVolume ?? 80,
+      0,
+      () => { gachaPreviewPlaying.value = false }
+    )
     gachaPreviewPlaying.value = true
-    audio.onended = () => { gachaPreviewPlaying.value = false }
-  } catch { /* 忽略音频加载错误 */ }
+  } catch (e) {
+    console.error('抽取音效试听失败', e)
+  }
 }
 
 /**
- * 停止抽取音效试听回放。
+ * 停止抽取音效试听。
  */
 function stopGachaPreview() {
-  const audio = gachaPreviewAudio.value
-  if (audio) {
-    audio.pause()
-    audio.currentTime = 0
-    audio.onended = null
-  }
-  gachaPreviewPlaying.value = false
+  if (previewOwner === 'gacha') stopPreviewWithFade(0)
+  else gachaPreviewPlaying.value = false
 }
 
 /**
- * 停止背景音乐试听回放。
+ * 停止背景音乐试听（按配置的淡出时长平滑渐出）。
  */
 function stopPreview() {
-  const audio = previewAudio.value
-  if (audio) {
-    audio.pause()
-    audio.currentTime = 0
-    audio.onended = null
+  if (previewOwner === 'bgm') {
+    const fadeSec = Math.max(0, Number(props.pickResultDialog.bgmFadeDuration) || 0)
+    stopPreviewWithFade(fadeSec)
+  } else {
+    previewPlaying.value = false
   }
-  previewPlaying.value = false
 }
 
-/* 组件卸载时停止试听 */
-onBeforeUnmount(() => { stopPreview(); stopGachaPreview() })
+/* 音量实时生效：试听过程中拖动音量滑块，平滑跟随（无需停止重播） */
+watch(() => props.pickResultDialog.musicVolume, (v) => {
+  if (previewOwner === 'bgm') applyLiveVolume(v)
+})
+watch(() => props.pickResultDialog.soundVolume, (v) => {
+  if (previewOwner === 'gacha') applyLiveVolume(v)
+})
+
+/* 组件卸载时停止试听并释放 AudioContext */
+onBeforeUnmount(() => {
+  stopPreviewWithFade(0, true)
+  if (previewCtx) {
+    try { previewCtx.close() } catch (_) { /* 忽略 */ }
+    previewCtx = null
+  }
+  previewBufferCache.clear()
+})
 </script>
 
 <style scoped>

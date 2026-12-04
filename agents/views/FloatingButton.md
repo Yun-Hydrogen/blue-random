@@ -105,3 +105,16 @@
   - **返回值** (`void`)。
 - **4. 注意事项**:
   - 脉冲动效由 XAML 中的 `CountPulseStoryboard`（ScaleTransform 1.0 → 1.25 → 1.0）驱动，伴随 `button_click.wav` 短音效，提供极强的按键确认感。
+
+---
+
+### 9. 点击音效委托 (`PlayClickSound`)
+
+- **1. 标题**: `FloatingButtonWindow.PlayClickSound`
+- **2. 用途**: 展开/收拢选择器、增减人数、确认与取消时播放内置点击音，提供按键反馈。
+- **3. 参数**:
+  - 无输入参数（内置资源键名固定为 `button_click.wav`，音量 100%）。
+  - **返回值** (`void`)。
+- **4. 注意事项**:
+  - **不再使用 `System.Media.SoundPlayer`**：改为通过 `AudioIpc.Play(AudioTrack.Ui, ...)` 委托独立音频服务播放。这消除了此前 `SoundPlayer` 实例从未 `Dispose` 造成的资源泄漏，也让三类音频共用同一套解码与输出链路。
+  - `Ui` 音轨设计为「可立即打断重放」：连续快速点击时不会排队堆积成噪音。

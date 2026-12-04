@@ -64,9 +64,10 @@
   - `LoadCustom(string customId)`: 按 ID 检索素材实体。
   - `DeleteCustom(string customId)`: 删除素材文件。
   - `GetDataUrl(string customId)` / `ListAllCustoms()` / `CleanBase64(string rawBase64)` / `NormalizePurpose(string? purpose)`: 辅助编解码与用途归一化。
-  - `ConsolidateAndBindLatestResources(RootConfig config)`: 启动时按用途（`icon` / `gachasound` / `bgm`）去重，仅保留最新上传的一份物理文件并自动绑定到配置，同时清理失效引用。
+  - `ConsolidateAndBindLatestResources(RootConfig config)`: 启动时按用途（`icon` / `gachasound` / `bgm`）去重整理，并维护配置引用的一致性。
 - **4. 注意事项**:
   - 素材在落盘前会自动剥离 DataURL 前缀，以纯 Base64 组织；`CustomResourceItem.Bytes` 按需懒解码。
+  - **引用优先保留**：若配置中已显式引用某个资源 ID 且其文件存在，则保留该项并清理同用途其余旧文件；仅当配置未引用或引用已失效时，才回绑到该用途最新上传的资源。此规则避免了"用户在配置面板移除音效后，重启程序又被自动回绑复活"的问题。
   - 结合 `ConsolidateAndBindLatestResources` 防止用户反复上传大容量 BGM 音频时磁盘无限积攒垃圾文件。
 
 ---

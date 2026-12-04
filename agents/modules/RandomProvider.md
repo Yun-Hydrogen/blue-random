@@ -1,7 +1,9 @@
 # RandomProvider 模块说明文档
 
 ## 概述
-`RandomProvider` 模块位于 `Main/Modules/RandomProvider`，是 Blue Random 应用程序的随机抽取核心领域引擎与抽卡业务协调中心。本模块包含纯领域加权随机抽样算法（`LotteryEngine`）、跨窗口调度与防抖落盘状态机（`BackendScheduler`）、多班级名单 YAML 持久化管理（`ClassManagerService`）、以及抽卡演出专属的音频与 BGM 渐变播放器（`ResultAudioPlayer`）。
+`RandomProvider` 模块位于 `Main/Modules/RandomProvider`，是 Blue Random 应用程序的随机抽取核心领域引擎与抽卡业务协调中心。本模块包含纯领域加权随机抽样算法（`LotteryEngine`）、跨窗口调度与防抖落盘状态机（`BackendScheduler`）、以及多班级名单 YAML 持久化管理（`ClassManagerService`）。
+
+> 音频播放（抽取音效、背景音乐）已从本模块剥离，统一由独立音频服务模块 [AudioProvider](./AudioProvider.md) 承载。
 
 ---
 
@@ -69,18 +71,4 @@
 - **4. 注意事项**:
   - 切换当前激活班级由前端与 `NativeBridge.SaveConfigYaml` 协同更新 `ActiveClassId` 与 `StudentList`。
 
----
-
-### 6. 演播音频与渐变播放器 (`ResultAudioPlayer`)
-- **1. 标题**: `ResultAudioPlayer`
-- **2. 用途**: 演播结果浮窗专属的音频驱动管理器。负责开箱抽取音效（SFX）与背景音乐（BGM）的解码缓存、循环回放及基于渲染帧的平滑音量淡入淡出。
-- **3. 参数**:
-  - `PlaySfx(PickResultDialogConfig props)`: 优先从 `CustomsStore` 读取自定义音效，缺失时回退至内置 `button_click.wav`，写入 `%TEMP%\BlueRandom_Audio\` 后通过 `MediaPlayer` 播放。
-  - `PlayBgm(PickResultDialogConfig props)`: 从 `CustomsStore` 读取自定义 BGM，设置起始位置 `BgmStartTime` 与淡入时长 `BgmFadeDuration` 并循环播放。
-  - `Update()`: 每帧（约 16ms）推进 BGM 淡入/淡出音量插值计算。
-  - `FadeOut()`: 标记启动 BGM 淡出动画。
-  - `StopBgmImmediate()` / `Dispose()`: 立即切断播放并释放 `MediaPlayer` 资源。
-- **4. 注意事项**:
-  - 使用 `DCompResultWindow` 的渲染 tick 推进音量插值，无需额外多媒体定时器。
-  - 在退出窗口或关闭演播时，务必调用 `Dispose()` 释放底层 `MediaPlayer`。
 

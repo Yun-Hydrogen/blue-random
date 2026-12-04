@@ -175,6 +175,9 @@ public static class StartupPipeline
         BackendScheduler.Initialize();
         await Task.Delay(120);
 
+        splash.UpdateProgress(88, "正在启动独立音频服务...");
+        AudioEngine.Initialize();
+
         splash.UpdateProgress(90, "正在唤醒各模块独立 UI 线程...");
         WindowManager.InitializeAllThreads();
         await Task.Delay(150);

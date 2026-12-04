@@ -272,6 +272,8 @@ public static class YamlConfigService
         // 结果弹窗数值
         cfg.PickResultDialog.SoundVolume = Math.Clamp(cfg.PickResultDialog.SoundVolume, 0, 100);
         cfg.PickResultDialog.MusicVolume = Math.Clamp(cfg.PickResultDialog.MusicVolume, 0, 100);
+        cfg.PickResultDialog.BgmStartTime = Math.Clamp(cfg.PickResultDialog.BgmStartTime, 0, 3600);
+        cfg.PickResultDialog.BgmFadeDuration = Math.Clamp(cfg.PickResultDialog.BgmFadeDuration, 0.1, 10);
         cfg.PickResultDialog.PanelOpacity = Math.Clamp(cfg.PickResultDialog.PanelOpacity, 0.1, 1.0);
         cfg.PickResultDialog.LastResultOpacity = Math.Clamp(cfg.PickResultDialog.LastResultOpacity, 0.1, 1.0);
         cfg.PickResultDialog.LastResultAutoCloseSeconds = Math.Clamp(cfg.PickResultDialog.LastResultAutoCloseSeconds, 0, 3600);
@@ -342,8 +344,8 @@ public static class YamlConfigService
         sb.AppendLine($"  playMusic: {(cfg.PickResultDialog.PlayMusic ? "true" : "false")}");
         sb.AppendLine($"  bgmCustomId: '{cfg.PickResultDialog.BgmCustomId}'");
         sb.AppendLine($"  musicVolume: {cfg.PickResultDialog.MusicVolume}");
-        sb.AppendLine($"  bgmStartTime: {cfg.PickResultDialog.BgmStartTime}");
-        sb.AppendLine($"  bgmFadeDuration: {cfg.PickResultDialog.BgmFadeDuration}");
+        sb.AppendLine($"  bgmStartTime: {cfg.PickResultDialog.BgmStartTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}");
+        sb.AppendLine($"  bgmFadeDuration: {cfg.PickResultDialog.BgmFadeDuration.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture)}");
         sb.AppendLine($"  panelOpacity: {cfg.PickResultDialog.PanelOpacity.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}");
         sb.AppendLine($"  panelBgColor: '{cfg.PickResultDialog.PanelBgColor}'");
         sb.AppendLine($"  panelBorderColor: '{cfg.PickResultDialog.PanelBorderColor}'");

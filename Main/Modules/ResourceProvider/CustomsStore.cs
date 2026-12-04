@@ -271,6 +271,23 @@ public static class CustomsStore
     }
 
     /// <summary>
+    /// 读取配置中当前为该用途绑定的资源 ID。
+    /// </summary>
+    /// <param name="config">当前运行态配置。</param>
+    /// <param name="normalizedPurpose">规范化用途（icon / gachasound / bgm）。</param>
+    /// <returns>已引用的资源 ID；未引用返回空字符串。</returns>
+    private static string GetReferencedId(RootConfig config, string normalizedPurpose)
+    {
+        return normalizedPurpose switch
+        {
+            "icon" => config.FloatingButton.CustomIconId ?? string.Empty,
+            "gachasound" => config.PickResultDialog.GachaSoundCustomId ?? string.Empty,
+            "bgm" => config.PickResultDialog.BgmCustomId ?? string.Empty,
+            _ => string.Empty
+        };
+    }
+
+    /// <summary>
     /// 启动时检查是否存在多个用于相同用途（purpose: icon, gachaSound, bgm）的资源；
     /// 若有多个，仅保留时间戳最新的那一个并物理删除其余旧资源，同时自动将最新资源绑定装载到当前配置中。
     /// </summary>
@@ -323,30 +340,42 @@ public static class CustomsStore
                         string purpose = group.Key;
                         // 按修改时间与 ID 降序，最新文件排在最前
                         var sorted = group.OrderByDescending(x => x.writeTime).ThenByDescending(x => x.item.Id).ToList();
-                        var latest = sorted[0];
 
-                        // 如果存在多个相同用途的资源，只保留最新的，物理清理其余旧资源
+                        // 配置中已显式引用的资源必须优先保留：用户主动选择的音效/图标不能被「最新上传」顶替，
+                        // 否则在配置面板移除后再次启动会被自动复活。仅当配置未引用（或引用已失效）时才回绑最新。
+                        string referencedId = GetReferencedId(config, purpose);
+                        var latest = sorted[0];
+                        if (!string.IsNullOrEmpty(referencedId))
+                        {
+                            foreach (var candidate in sorted)
+                            {
+                                if (candidate.item.Id == referencedId) { latest = candidate; break; }
+                            }
+                        }
+
+                        // 如果存在多个相同用途的资源，只保留生效项，物理清理其余旧资源
                         if (sorted.Count > 1)
                         {
-                            for (int i = 1; i < sorted.Count; i++)
+                            for (int i = 0; i < sorted.Count; i++)
                             {
-                                var oldItem = sorted[i];
+                                var candidate = sorted[i];
+                                if (candidate.item.Id == latest.item.Id) continue;
                                 try
                                 {
-                                    if (File.Exists(oldItem.filePath))
+                                    if (File.Exists(candidate.filePath))
                                     {
-                                        File.Delete(oldItem.filePath);
-                                        AppLogger.Info("CustomsStore", $"[资源去重单例化] 清理相同用途 ({purpose}) 的过期旧资源: {oldItem.item.Id} ({oldItem.item.FileName})");
+                                        File.Delete(candidate.filePath);
+                                        AppLogger.Info("CustomsStore", $"[资源去重单例化] 清理相同用途 ({purpose}) 的过期旧资源: {candidate.item.Id} ({candidate.item.FileName})");
                                     }
                                 }
                                 catch (Exception ex)
                                 {
-                                    AppLogger.Warn("CustomsStore", $"清理旧资源失败: {oldItem.filePath}: {ex.Message}");
+                                    AppLogger.Warn("CustomsStore", $"清理旧资源失败: {candidate.filePath}: {ex.Message}");
                                 }
                             }
                         }
 
-                        // 3. 将该用途最新生效的资源自动绑定更新至当前配置中
+                        // 3. 将该用途生效资源绑定至当前配置中（已引用同一项时不做无谓改写）
                         switch (purpose)
                         {
                             case "icon":
@@ -354,7 +383,7 @@ public static class CustomsStore
                                 {
                                     config.FloatingButton.CustomIconId = latest.item.Id;
                                     configChanged = true;
-                                    AppLogger.Info("CustomsStore", $"[资源装载] 悬浮球图标已自动装载最新资源: {latest.item.Id} ({latest.item.FileName})");
+                                    AppLogger.Info("CustomsStore", $"[资源装载] 悬浮球图标已自动装载资源: {latest.item.Id} ({latest.item.FileName})");
                                 }
                                 break;
 
@@ -363,7 +392,7 @@ public static class CustomsStore
                                 {
                                     config.PickResultDialog.GachaSoundCustomId = latest.item.Id;
                                     configChanged = true;
-                                    AppLogger.Info("CustomsStore", $"[资源装载] 抽卡音效已自动装载最新资源: {latest.item.Id} ({latest.item.FileName})");
+                                    AppLogger.Info("CustomsStore", $"[资源装载] 抽卡音效已自动装载资源: {latest.item.Id} ({latest.item.FileName})");
                                 }
                                 break;
 
@@ -372,7 +401,7 @@ public static class CustomsStore
                                 {
                                     config.PickResultDialog.BgmCustomId = latest.item.Id;
                                     configChanged = true;
-                                    AppLogger.Info("CustomsStore", $"[资源装载] 背景音乐已自动装载最新资源: {latest.item.Id} ({latest.item.FileName})");
+                                    AppLogger.Info("CustomsStore", $"[资源装载] 背景音乐已自动装载资源: {latest.item.Id} ({latest.item.FileName})");
                                 }
                                 break;
                         }

@@ -18,6 +18,7 @@
   - Stage 1 如果需要提权，会启动新进程并调用 `Application.Current.Shutdown()` 返回 `false`，杜绝多进程冲突。
   - Stage 2 执行配置加载时会调用 `YamlConfigService.IsProtocolMigrationNeeded()` 进行配置协议自动升级，并调用 `ClassManagerService.EnsureInitialized` 与 `CustomsStore.ConsolidateAndBindLatestResources`；若 `config.yaml` 损坏则弹窗询问是否重置为默认配置。
   - Stage 3 必须在 UI 线程创建前完成 `ResourceCache.Preload`，确保内存静态字典装配完毕。
+  - Stage 4 在拉起各 UI 线程前调用 `AudioEngine.Initialize()` 启动独立音频服务线程，确保悬浮球首次交互即可播放点击音。
 
 ---
 

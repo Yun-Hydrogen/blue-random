@@ -20,6 +20,7 @@
     - `Cp_UI_Thread`: 唯一承载 WebView2 浏览器的 UI 线程（`EBWebView` 目录），首次打开时惰性初始化，彻底规避跨线程访问 COM 控件导致的 `0x80010106`（RPC_E_WRONG_THREAD）异常。
     - `Lrw_UI_Thread`: 专职承载右上角常驻卡片，按需平滑滑入滑出。
   - 所有线程均标记 `IsBackground = true` 与 `ApartmentState.STA`。
+  - **本模块不负责音频线程**：独立音频服务线程（`Audio_Thread`，MTA）由 `StartupPipeline` 在调用 `InitializeAllThreads()` 之前通过 `AudioEngine.Initialize()` 单独拉起，详见 [AudioProvider](./AudioProvider.md)。
 
 ---
 

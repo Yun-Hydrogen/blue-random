@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using BlueRandom.Modules.AudioProvider;
 
 namespace BlueRandom.Modules.ApiBridge;
 
@@ -33,7 +34,9 @@ public enum IpcModule
     Frw,
     Cp,
     /// <summary>结果暂留浮窗（Last Result Window）。</summary>
-    Lrw
+    Lrw,
+    /// <summary>独立音频播放服务（Audio Service）。</summary>
+    Audio
 }
 
 /// <summary>
@@ -112,4 +115,16 @@ public class LrwShowPayload
 {
     public List<CalledStudent> CalledStudents { get; set; } = new();
     public DateTime DrawnAt { get; set; }
+}
+
+/// <summary>
+/// 音频服务指令载荷：音轨标识 + 具体请求对象。
+/// </summary>
+public sealed class AudioCommandArgs
+{
+    /// <summary>目标音轨。</summary>
+    public AudioTrack Track { get; set; }
+
+    /// <summary>具体请求（AudioPlayRequest / AudioStopRequest 等，可为空）。</summary>
+    public object? Payload { get; set; }
 }

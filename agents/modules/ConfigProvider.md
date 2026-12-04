@@ -43,7 +43,7 @@
   - **返回值** (`RootConfig`): 归一化校验后的有效配置对象。
 - **4. 注意事项**:
   - 若磁盘上不存在配置文件，可通过 `EnsureConfigFileExists()` / `WriteDefaultConfig()` 写入包含详细中文注释的标准模板配置。
-  - `Normalize` 方法强制执行边界钳位：`SizePercent` [50, 200]、`TransparencyPercent` [0, 100]、`IconSize` [16, 128]、`DefaultCount` [1, 10]、`SoundVolume`/`MusicVolume` [0, 100]、`PanelOpacity`/`LastResultOpacity` [0.1, 1.0]、`LastResultAutoCloseSeconds` [0, 3600]。
+  - `Normalize` 方法强制执行边界钳位：`SizePercent` [50, 200]、`TransparencyPercent` [0, 100]、`IconSize` [16, 128]、`DefaultCount` [1, 10]、`SoundVolume`/`MusicVolume` [0, 100]、`BgmStartTime` [0, 3600]、`BgmFadeDuration` [0.1, 10]、`PanelOpacity`/`LastResultOpacity` [0.1, 1.0]、`LastResultAutoCloseSeconds` [0, 3600]。
 
 ---
 
@@ -57,6 +57,7 @@
   - `SaveConfig(RootConfig config)`: 传入有效配置对象，**返回值** (`void`)。
 - **4. 注意事项**:
   - 另提供 `PeekProtocolVersion` 与 `IsProtocolMigrationNeeded` 用于快速正则窥探 `protocolVersion`，避免仅判定版本时全量反序列化。
+  - 浮点字段（`bgmStartTime` / `bgmFadeDuration` / `panelOpacity` 等）统一使用 `InvariantCulture` 格式化写出，避免在逗号作小数点的区域设置下产出非法 YAML。
 
 ---
 
