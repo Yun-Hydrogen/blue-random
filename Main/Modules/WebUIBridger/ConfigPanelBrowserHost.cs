@@ -50,7 +50,7 @@ internal sealed class ConfigPanelBrowserHost
     /// 确保 WebView2 运行时环境已完成初始化与前端页面预载（供窗口管理器后台预热调用）。
     /// <para>
     /// 核心机制：
-    /// 1. 用户数据目录隔离：指定 ~/.blue random/EBWebView 独立存储 Cookie/Storage；
+    /// 1. 用户数据目录隔离：指定运行目录 .blue random/EBWebView 独立存储 Cookie/Storage；
     /// 2. 缓存全量禁用：调用 DevTools Protocol 强制禁用并清空 Network Cache，保证前端更新 100% 实时生效；
     /// 3. 原生 JS 桥接注入：AddHostObjectToScript("nativeBridge", bridge)；
     /// 4. 虚拟域零磁盘托管：拦截 <c>https://appassets/*</c> 请求，从 ResourceCache 内存字典返回静态流；

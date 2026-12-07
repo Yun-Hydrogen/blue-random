@@ -229,7 +229,7 @@ sequenceDiagram
     activate Bridge
     Bridge->>Core: BackendScheduler.SaveAndApplyConfig(yaml)
     Core->>Core: 反序列化校验并同步当前班级名单文件
-    Core->>Disk: YamlConfigService.SaveConfig 写入 ~/.blue random/config.yaml
+    Core->>Disk: YamlConfigService.SaveConfig 写入运行目录 .blue random/config.yaml
     Core->>Core: 更新内存缓存 ConfigCache.Current = Normalize(newConfig)
 
     par 跨窗口实时热更新广播
@@ -261,7 +261,7 @@ flowchart TD
     Clamp --> SendIpc["Fcb 发送 [Post] @Fcb.PositionChanged(X, Y)"]
     SendIpc --> UpdateCache["BackendScheduler 更新 ConfigCache 内存中 Position 坐标"]
     UpdateCache --> Debounce["600ms 防抖落盘器"]
-    Debounce --> SaveDisk["写入磁盘 ~/.blue random/config.yaml 并推送 @Cp.FetchConfig"]
+    Debounce --> SaveDisk["写入磁盘运行目录 .blue random/config.yaml 并推送 @Cp.FetchConfig"]
 ```
 
 ---

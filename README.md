@@ -18,7 +18,7 @@
 - 📋 快捷多班级名单与权重管理
 - ⚙️ 现代化 UI (Powered by [RizUI](https://github.com/Yun-Hydrogen/riz-ui) & WebView2)
 - 🔝 UIAccess 置顶增强 (Powered by [RunUIAccess](https://github.com/shc0743/RunUIAccess))
-- 🔒 安全密码锁，防止学生误改配置
+- 🔒 安全密码锁，防止误改配置
 
 ## 快速开箱 📦
 
@@ -30,6 +30,8 @@
 - 在"结果浮窗"Tab 设置抽取动画的外观；上传自定义**抽取音效**与**背景音乐**；开启**结果暂留浮窗**。
 - 在"高级设置"Tab 管理开机自启、置顶权限、管理员密码保护等选项。
 - 一切就绪，开始使用~~抽卡~~吧！
+
+> **数据目录**：所有配置、班级名单、自定义资源与日志均存放于**程序运行目录**下的 `.blue random` 文件夹（启动时会校验该目录可写）。从旧版本（`%UserProfile%\.blue random`）升级的用户，可在"高级设置 → 配置管理 → 从旧配置迁移"一键迁移。
 
 ## For Dev - 项目结构 📁
 

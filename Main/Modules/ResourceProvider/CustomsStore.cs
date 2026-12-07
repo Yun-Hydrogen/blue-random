@@ -2,7 +2,7 @@
 // 文件: CustomsStore.cs
 // 命名空间: BlueRandom.Modules.ResourceProvider
 // 作用: 用户自定义外部多媒体资产（图标、抽卡音效、BGM、立绘）仓储服务。
-//       在 ~/.blue random/customs 目录下管理独立 YAML 数据，
+//       在运行目录 .blue random/customs 目录下管理独立 YAML 数据，
 //       提供 Base64 DataURL 头部清洗、字节流懒加载解码与 DataURL 实时合成转换。
 // ==============================================================================
 
@@ -129,7 +129,7 @@ public static class CustomsStore
     }
 
     /// <summary>
-    /// 获取并确保存在自定义素材存储主目录（~/.blue random/customs）。
+    /// 获取并确保存在自定义素材存储主目录（运行目录 .blue random/customs）。
     /// </summary>
     /// <returns>customs 目录绝对路径。</returns>
     public static string GetCustomsDir()

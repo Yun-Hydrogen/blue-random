@@ -38,7 +38,7 @@
   - `.vscode/launch.json` 提供 `调试模式`（`coreclr` 启动 `Main/bin/Debug/net10.0-windows/BlueRandom.dll`）。
 - **常用调试环境变量**:
   - `VITE_DEV_SERVER_URL`: 指向 Vite 开发服务器（如 `http://localhost:5173/`），使配置面板加载实时热更新页面。
-  - `BLUERANDOM_USER_DATA_DIR`: 覆盖默认用户数据目录（默认 `%UserProfile%\.blue random`），便于多实例或沙箱隔离调试。
+  - `BLUERANDOM_USER_DATA_DIR`: 覆盖默认用户数据目录（默认运行目录下的 `.blue random`），便于多实例或沙箱隔离调试。
   - `BLUERANDOM_DCOMP_FRW_DEMO=1`: 跳过完整启动流水线，直接独立运行 `DCompResultWindow` 演播窗进行视觉验证。
   - `BLUERANDOM_DCOMP_DUMP=1`: 在演播窗就绪与关闭时将帧导出至 `%TEMP%\br_frw_dump.png` 供离线排查。
 
@@ -49,7 +49,7 @@
 单元测试工程位于 `Tests/BlueRandom.Tests/`，通过 `InternalsVisibleTo` 访问 `Main` 内部类型，并在 `TestSettings.cs` 中禁用跨测试类并行执行以隔离静态状态与临时目录：
 
 - **算法与调度**: `LotteryEngineTests.cs`、`IpcBrokerTests.cs`、`LastResultTriggerTests.cs`
-- **配置与存储**: `YamlConfigServiceTests.cs`、`ClassManagerTests.cs`、`CustomsStoreTests.cs`
+- **配置与存储**: `YamlConfigServiceTests.cs`、`ConfigMigrationTests.cs`（迁移范围/非法旧配置保护/备份/幂等标记/UIAccess 不变量/只读写盘失败）、`UserDataDirGateTests.cs`（纯路径解析/可写校验/阻断路径失败/明确异常）、`ClassManagerTests.cs`、`CustomsStoreTests.cs`
 - **音频服务**: `AudioSourceResolverTests.cs`、`AudioFaderTests.cs`、`AudioLoopProviderTests.cs`（纯逻辑，不打开音频设备）
 - **资源与系统**: `EmbeddedResourceTests.cs`、`WindowsSystemTests.cs`、`UpdateServiceTests.cs`
 - **启动器主题**: `LauncherThemeBuilderTests.cs`（主导色提取、颜色派生、主题兜底）

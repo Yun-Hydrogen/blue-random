@@ -17,10 +17,35 @@
   - `args` (`string[]`): 进程启动时的原始命令行参数集合。
   - **返回值** (`Task<bool>`): 异步任务返回布尔值。`true` 表示流水线顺利完成，应用主循环进入常驻态；`false` 表示已触发管理员/UIAccess 外部重启或用户取消启动，当前进程应即刻退出。
 - **4. 注意事项**:
+  - **启动门禁前置**：数据目录可写性校验已上移到 `App.OnStartup`（在任何窗口与 `ResourceCache.EarlyInit` 之前），失败时弹窗并 `Shutdown(1)`，避免 `GetUserDataDir()` 在 XAML 解析阶段抛异常导致静默卡死。`RunAsync` 内仅保留防御性复检，复检失败时会先 `splash.Topmost = false` 再弹窗，防止对话框被置顶启动器遮挡。
   - Stage 1 如果需要提权，会启动新进程并调用 `Application.Current.Shutdown()` 返回 `false`，杜绝多进程冲突。
   - Stage 2 执行配置加载时会调用 `YamlConfigService.IsProtocolMigrationNeeded()` 进行配置协议自动升级，并调用 `ClassManagerService.EnsureInitialized` 与 `CustomsStore.ConsolidateAndBindLatestResources`；若 `config.yaml` 损坏则弹窗询问是否重置为默认配置。
   - Stage 3 必须在 UI 线程创建前完成 `ResourceCache.Preload`，确保内存静态字典装配完毕。
   - Stage 4 在拉起各 UI 线程前调用 `AudioEngine.Initialize()` 启动独立音频服务线程，确保悬浮球首次交互即可播放点击音。
+
+---
+
+### 1.1 数据目录门禁 (`YamlConfigService.GetUserDataDirPath` / `TryEnsureUserDataDir`)
+- **1. 标题**: 数据目录解析与可写性门禁
+- **2. 用途**: 将「路径计算」与「目录创建 + 可写性校验」拆分为两个职责明确的 API，供启动入口在任何 IO 之前安全判定运行环境。
+- **3. 参数**:
+  - `GetUserDataDirPath()`: 纯路径解析，优先级为 测试重定向目录 > `BLUERANDOM_USER_DATA_DIR` > 运行目录 `.blue random`；不创建目录、不做 IO、不抛异常。
+  - `TryEnsureUserDataDir(out string path, out string error)`: 创建目录并写入随机名探针文件后删除；失败不抛异常，通过 `error` 返回 `异常类型: 消息`。
+  - `GetUserDataDir()`: 内部复用 `TryEnsureUserDataDir`，成功后缓存校验结果避免重复写探针；失败抛出含路径与原因的 `IOException`。
+- **4. 注意事项**:
+  - `App.OnStartup` 第一步调用 `TryEnsureUserDataDir`，失败时写入 `%TEMP%\BlueRandom-startup-error.log` 并弹窗退出，保证不可写场景下用户能看到错误而不是卡死。
+  - 探针使用 `Path.GetRandomFileName()`，支持多实例并发启动。
+
+---
+
+### 1.2 全局异常兜底 (`App.OnDispatcherUnhandledException`)
+- **1. 标题**: 应用顶层异常出口
+- **2. 用途**: 捕获 UI 线程未处理异常与 `AppDomain` 级未捕获异常，统一记录日志、提示用户并终止进程。
+- **3. 参数**:
+  - `OnDispatcherUnhandledException`：设置 `e.Handled = true` 后调用 `Shutdown(1)`，避免 WPF 默认崩溃对话框或进程悬挂。
+- **4. 注意事项**:
+  - 诊断日志除常规 `log.txt` 外，额外追加 `%TEMP%\BlueRandom-startup-error.log`（含版本号），便于数据目录不可写时用户仍可提供日志。
+  - `SplashWindow` 关闭失败等极端情况下仍保证 `Shutdown(1)` 执行，不留下无主窗口的僵尸进程。
 
 ---
 
@@ -71,12 +96,12 @@
 
 ### 5. 定位与提取 UIAccess 原生动态库 (`WindowsSystemService.GetUiAccessDllPath` / `DoesUiAccessDllExist`)
 - **1. 标题**: `WindowsSystemService.GetUiAccessDllPath` 与 `DoesUiAccessDllExist`
-- **2. 用途**: 探测本地磁盘或从程序集清单资源 `BlueRandom.uiaccess.dll` 提取 `uiaccess.dll` 至 `~/.blue random/uiaccess.dll`，并通过静态构造函数注册的 `NativeLibrary.SetDllImportResolver` 供 P/Invoke 动态加载。
+- **2. 用途**: 探测本地磁盘或从程序集清单资源 `BlueRandom.uiaccess.dll` 提取 `uiaccess.dll` 至运行目录 `.blue random/uiaccess.dll`，并通过静态构造函数注册的 `NativeLibrary.SetDllImportResolver` 供 P/Invoke 动态加载。
 - **3. 参数**:
   - 无显式输入参数。
   - **返回值**: `GetUiAccessDllPath()` 返回 `uiaccess.dll` 的绝对路径；`DoesUiAccessDllExist()` 返回是否存在物理文件或内嵌资源。
 - **4. 注意事项**:
-  - 优先探测程序目录、工作目录及 `third_party/uiaccess.dll`（开发调试模式），其次检查 `~/.blue random/uiaccess.dll`，最后从单文件内嵌资源流式释放。
+  - 优先探测程序目录、工作目录及 `third_party/uiaccess.dll`（开发调试模式），其次检查运行目录 `.blue random/uiaccess.dll`，最后从单文件内嵌资源流式释放。
 
 ---
 

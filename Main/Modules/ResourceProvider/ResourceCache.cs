@@ -79,7 +79,7 @@ public static class ResourceCache
     /// 1. 优先探测本地发布目录或开发源码目录下的 Resources/fonts/UI.ttf；
     ///    若存在，调用 Win32 GDI API <c>AddFontResourceEx(..., FR_PRIVATE, ...)</c> 将其私有映射至进程，并绑定确定文件 Uri；
     /// 2. 若处于单文件打包环境（本地磁盘无物理文件），从程序集嵌入资源中提取流至当前应用专属缓存目录
-    ///    (~/.blue random/cache/fonts/UI.ttf)，带尺寸校验秒开复用，确保 WPF/DirectWrite 拥有确切文件路径，100% 正确呈现南西新圆体。
+    ///    (运行目录 .blue random/cache/fonts/UI.ttf)，带尺寸校验秒开复用，确保 WPF/DirectWrite 拥有确切文件路径，100% 正确呈现南西新圆体。
     /// </para>
     /// </summary>
     /// <param name="baseDir">基准路径。</param>
@@ -229,7 +229,7 @@ public static class ResourceCache
     /// 全局资源全量异步预热入口（Stage 1）。
     /// <para>
     /// 执行步骤：
-    /// 0. 安全清除历史版本残留于磁盘 ~/.blue random/webui 的旧目录缓存，实现零磁盘静态污染；
+    /// 0. 安全清除历史版本残留于磁盘 .blue random/webui 的旧目录缓存，实现零磁盘静态污染；
     /// 1. 将 Vite 构建产物（HTML/CSS/JS/SVG）全量灌入内存并发字典 _webUiAssets；
     /// 2. 加载并注册 UI.ttf 字体；
     /// 3. 并行解码并冻结三色信封纹理、阿罗娜/普拉娜立绘、托盘图标；

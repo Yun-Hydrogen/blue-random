@@ -131,8 +131,8 @@
         />
       </rizui_cfgrow>
 
-      <!-- 管理员运行开关 + 创建任务按钮 -->
-      <rizui_cfgrow label="以管理员身份运行" hint="启动时自动获取管理员权限">
+      <!-- 计划任务提权开关：仅影响开机自启任务，不影响手动启动 -->
+      <rizui_cfgrow label="计划任务以最高权限运行" hint="仅影响开机自启计划任务（/rl highest），不影响手动启动时的提权策略">
         <rizui_switch :model-value="admin.adminAutoStartAdmin !== false" :color="tabTheme" @update:model-value="$emit('update:admin', { ...admin, adminAutoStartAdmin: $event })" />
       </rizui_cfgrow>
       <div style="border-top: 1px solid var(--c-border); padding-top: 16px; display: flex; justify-content: flex-end;">
@@ -149,9 +149,13 @@
     -->
     <rizui_card title="置顶增强" desc="更高级别的置顶功能，需要先启动悬浮按钮置顶功能" icon="fa-solid fa-thumbtack">
 
-      <!-- 启动时管理员权限开关 -->
+      <!-- 启动时管理员权限开关；关闭时必须同时清除 UIAccess 开关，避免残留值继续触发提权 -->
       <rizui_cfgrow label="启动时获得管理员权限" hint="开启后显示 UIAccess 置顶选项，每次启动时自动请求管理员权限">
-        <rizui_switch :model-value="admin.requireAdminOnLaunch === true" :color="tabTheme" @update:model-value="$emit('update:admin', { ...admin, requireAdminOnLaunch: $event })" />
+        <rizui_switch
+          :model-value="admin.requireAdminOnLaunch === true"
+          :color="tabTheme"
+          @update:model-value="$emit('update:admin', { ...admin, requireAdminOnLaunch: $event, uiAccessEnabled: $event ? admin.uiAccessEnabled : false })"
+        />
       </rizui_cfgrow>
 
       <!-- UIAccess 置顶：仅当"启动时管理员权限"开启时显示 -->
@@ -177,6 +181,11 @@
       <!-- 配置文件路径 + 打开目录按钮 -->
       <rizui_cfgrow label="配置文件" :hint="appInfo.configPath || '未获取'">
         <rizui_button text="打开" r-icon="fa-solid fa-up-right-from-square" primary :color="tabTheme" @click="$emit('show-in-explorer')" />
+      </rizui_cfgrow>
+
+      <!-- 从传统用户目录迁移旧配置 -->
+      <rizui_cfgrow v-if="appInfo.legacyConfigExists" label="从旧配置迁移" hint="检测到传统用户目录下存在旧配置，可迁移至当前运行目录数据目录">
+        <rizui_button text="迁移" r-icon="fa-solid fa-file-import" primary :color="tabTheme" @click="showMigrateDialog = true" />
       </rizui_cfgrow>
 
       <!-- 清理缓存：删除 Chromium 会话/缓存数据（userData/session），不影响任何配置 -->
@@ -301,6 +310,16 @@
       <template #footer>
         <rizui_button text="取消" @click="showResetDialog = false" />
         <rizui_button text="确认重置" danger @click="confirmReset" />
+      </template>
+    </rizui_dialog>
+
+    <!-- 旧配置迁移确认 Dialog -->
+    <rizui_dialog v-model:show="showMigrateDialog" title="确认迁移旧配置" :color="tabTheme" teleport=".config-left">
+      <p>将把传统用户目录（<code>%UserProfile%\.blue random</code>）中的<strong>主配置、班级名单、自定义资源与密码</strong>复制到当前运行目录，并覆盖当前配置。</p>
+      <p>当前配置会备份为 <code>config.yaml.bak</code>。迁移完成后应用将自动重启。</p>
+      <template #footer>
+        <rizui_button text="取消" @click="showMigrateDialog = false" />
+        <rizui_button text="确认迁移" primary :color="tabTheme" @click="confirmMigrate" />
       </template>
     </rizui_dialog>
 
@@ -438,7 +457,10 @@ const emit = defineEmits([
   'show-in-explorer',
 
   /* security-changed — 密码保护状态发生变化（父组件刷新安全状态） */
-  'security-changed'
+  'security-changed',
+
+  /* migrate-old-config — 确认从传统用户目录迁移旧配置 */
+  'migrate-old-config'
 ])
 
 // ============================================================
@@ -499,6 +521,14 @@ const showResetDialog = ref(false)
 function confirmReset() {
   showResetDialog.value = false
   emit('reset-config')
+}
+
+/* showMigrateDialog — 控制旧配置迁移确认对话框的显示/隐藏 */
+const showMigrateDialog = ref(false)
+
+function confirmMigrate() {
+  showMigrateDialog.value = false
+  emit('migrate-old-config')
 }
 
 /* ---- 计划任务创建结果 ---- */

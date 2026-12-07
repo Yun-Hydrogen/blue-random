@@ -17,7 +17,7 @@
   - **返回值** (`void`)。
 - **4. 注意事项**:
   - 必须在 `App.OnStartup` 中优先触发。
-  - 优先从本地磁盘 `Resources/fonts/UI.ttf` 加载；若处于单文件打包独立发布态（本地无物理文件），自动从程序集嵌入清单流中提取至当前用户专属数据缓存目录（`~/.blue random/cache/fonts/UI.ttf`，自带尺寸校验避免重复写盘），并构建带确切物理 Uri 的 `FontFamily`，彻底解决 WPF / DirectWrite 旁路 GDI 内存字体导致结果浮窗回退为微软雅黑的缺陷。
+  - 优先从本地磁盘 `Resources/fonts/UI.ttf` 加载；若处于单文件打包独立发布态（本地无物理文件），自动从程序集嵌入清单流中提取至运行目录数据缓存目录（`.blue random/cache/fonts/UI.ttf`，自带尺寸校验避免重复写盘），并构建带确切物理 Uri 的 `FontFamily`，彻底解决 WPF / DirectWrite 旁路 GDI 内存字体导致结果浮窗回退为微软雅黑的缺陷。
 
 ---
 
@@ -28,7 +28,7 @@
   - `baseDir` (`string`): 应用程序运行基目录。
   - **返回值** (`void`)。
 - **4. 注意事项**:
-  - 自动清理历史上遗留在磁盘 `~/.blue random/webui` 的临时提取目录，保障用户磁盘洁净。
+  - 自动清理历史上遗留在磁盘 `.blue random/webui` 的临时提取目录，保障用户磁盘洁净。
   - 所有加载的 WPF `BitmapImage` 均强制调用 `Freeze()`，不仅大幅提速渲染，而且允许跨 STA 线程（例如 FCB、FRW 独立 UI 线程）自由共享只读。
 
 ---
@@ -60,7 +60,7 @@
 
 ### 5. 用户自定义资源仓储 (`CustomsStore`)
 - **1. 标题**: `CustomsStore`
-- **2. 用途**: 管理用户上传的本地个性化素材（自定义悬浮球图标、抽卡音效、BGM 音频）。持久化存储在 `~/.blue random/customs/{id}.yaml`。
+- **2. 用途**: 管理用户上传的本地个性化素材（自定义悬浮球图标、抽卡音效、BGM 音频）。持久化存储在运行目录 `.blue random/customs/{id}.yaml`。
 - **3. 参数**:
   - `SaveCustom(string fileName, string mimeType, string purpose, string base64, double duration = 0)`: 存储自定义素材并写入 YAML 元数据。
   - `LoadCustom(string customId)`: 按 ID 检索素材实体。

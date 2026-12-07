@@ -379,8 +379,14 @@ public static class BackendScheduler
                 }
             }
 
-            // 3. 持久化到本地 config.yaml
-            YamlConfigService.SaveConfig(newConfig);
+            // 3. 持久化到本地 config.yaml；失败时不更新内存，保证内存与磁盘一致
+            if (!YamlConfigService.SaveConfig(newConfig))
+            {
+                AppLogger.Error("Backend", "配置写盘失败，放弃本次应用");
+                string rollbackYaml = YamlConfigService.ToYamlWithComments(ConfigCache.Current);
+                IpcBroker.Send(IpcMessage.Create(IpcAction.Get, IpcModule.Cp, "OverwriteConfig", rollbackYaml));
+                return false;
+            }
 
             // 4. 更新内存 ConfigCache
             ConfigCache.Current = YamlConfigService.Normalize(newConfig);

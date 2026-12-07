@@ -44,7 +44,20 @@ public static class StartupPipeline
     public static async Task<bool> RunAsync(SplashWindow splash, string[] args)
     {
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string userDataDir = YamlConfigService.GetUserDataDir();
+
+        // 防御性复检：正常情况下 App.OnStartup 已完成门禁，此处应始终成功。
+        // 若失败，必须先解除启动器置顶，否则 MessageBox 会被 Topmost 窗口遮挡导致"卡死"假象。
+        if (!YamlConfigService.TryEnsureUserDataDir(out string userDataDir, out string dirError))
+        {
+            splash.Topmost = false;
+            MessageBox.Show(
+                splash,
+                $"数据目录不可写，无法继续运行。\n\n路径：{userDataDir}\n原因：{dirError}",
+                "启动错误 - Blue Random",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
 
         // -------------------------------------------------------------
         // Stage 0: 启动 (0% -> 10%)
@@ -76,8 +89,9 @@ public static class StartupPipeline
             if (File.Exists(cfgPath))
             {
                 var tempCfg = YamlConfigService.LoadConfig(autoMigrate: false);
-                requireAdmin = tempCfg.Admin.RequireAdminOnLaunch;
                 requireUiAccess = tempCfg.Admin.UiAccessEnabled;
+                requireAdmin = tempCfg.Admin.RequireAdminOnLaunch || requireUiAccess;
+                AppLogger.Info("Pipeline", $"权限配置判定: requireAdmin={requireAdmin}, requireUiAccess={requireUiAccess} ({cfgPath})");
             }
         }
         catch

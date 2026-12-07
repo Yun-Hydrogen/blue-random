@@ -2,7 +2,7 @@
 // 文件: YamlConfigService.cs
 // 命名空间: BlueRandom.Modules.ConfigProvider
 // 作用: 应用核心 YAML 配置文件持久化、协议版本演进与版本升级迁移驱动服务。
-//       采用规范用户目录 ~/.blue random/config.yaml 进行单点原子持久化，
+//       采用运行目录（程序所在目录）下的 .blue random/config.yaml 进行单点原子持久化，
 //       支持跨 C# 版本协议代号变更驱动迁移以及带中文注释的友好序列化。
 // ==============================================================================
 
@@ -31,40 +31,306 @@ public static class YamlConfigService
 
     private static string? _overrideUserDataDir = null;
 
+    /// <summary>已通过可写性校验的数据目录路径缓存，避免高频调用重复写探针。</summary>
+    private static string? _verifiedUserDataDir;
+
     /// <summary>
     /// 测试环境隔离重定向目录。仅限单元测试或沙箱环境调用，防止污染用户真实生产配置。
     /// </summary>
     public static string? OverrideUserDataDir
     {
         get => _overrideUserDataDir;
-        set => _overrideUserDataDir = value;
+        set
+        {
+            _overrideUserDataDir = value;
+            _verifiedUserDataDir = null;
+        }
     }
 
     /// <summary>
-    /// 获取数据与配置主目录物理路径。
-    /// 统一采用操作系统用户目录下的 .blue random 目录（%UserProfile%/.blue random），
-    /// 保证软件更新覆盖时配置与班级数据永不丢失。
+    /// 纯路径解析：计算数据与配置主目录路径，不创建目录、不做任何 IO、不会抛异常。
+    /// 优先级：测试重定向目录 > BLUERANDOM_USER_DATA_DIR 环境变量 > 运行目录 .blue random。
     /// </summary>
     /// <returns>用户数据主目录绝对路径。</returns>
-    public static string GetUserDataDir()
+    public static string GetUserDataDirPath()
     {
         if (!string.IsNullOrEmpty(_overrideUserDataDir))
         {
-            Directory.CreateDirectory(_overrideUserDataDir);
             return _overrideUserDataDir;
         }
 
         string? envDir = Environment.GetEnvironmentVariable("BLUERANDOM_USER_DATA_DIR");
         if (!string.IsNullOrEmpty(envDir))
         {
-            Directory.CreateDirectory(envDir);
             return envDir;
         }
 
+        return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".blue random");
+    }
+
+    /// <summary>
+    /// 确保数据目录存在且可写（创建目录 + 写入随机名探针 + 删除）。
+    /// 不抛异常，失败时通过 <paramref name="error"/> 返回可读原因，供启动门禁直接展示。
+    /// </summary>
+    /// <param name="path">数据目录绝对路径。</param>
+    /// <param name="error">失败原因；成功时为空字符串。</param>
+    /// <returns>目录可用返回 true，否则 false。</returns>
+    public static bool TryEnsureUserDataDir(out string path, out string error)
+    {
+        path = GetUserDataDirPath();
+        error = string.Empty;
+
+        try
+        {
+            Directory.CreateDirectory(path);
+
+            string probePath = Path.Combine(path, Path.GetRandomFileName());
+            using (var probe = new FileStream(probePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                probe.WriteByte(0);
+            }
+            File.Delete(probePath);
+
+            _verifiedUserDataDir = path;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _verifiedUserDataDir = null;
+            error = $"{ex.GetType().Name}: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 获取数据与配置主目录物理路径并确保目录存在。
+    /// 优先使用 <see cref="TryEnsureUserDataDir"/> 完成目录创建，失败时抛出带路径与原因的明确异常。
+    /// </summary>
+    /// <returns>用户数据主目录绝对路径。</returns>
+    /// <exception cref="IOException">目录无法创建或不可写。</exception>
+    public static string GetUserDataDir()
+    {
+        string path = GetUserDataDirPath();
+
+        // 已校验过的路径只需确保目录仍然存在（防止运行期被外部删除），不再重复写探针
+        if (string.Equals(_verifiedUserDataDir, path, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                Directory.CreateDirectory(path);
+                return path;
+            }
+            catch (Exception ex)
+            {
+                _verifiedUserDataDir = null;
+                throw new IOException($"数据目录不可用：{path}（{ex.GetType().Name}: {ex.Message}）", ex);
+            }
+        }
+
+        if (TryEnsureUserDataDir(out path, out string error))
+        {
+            return path;
+        }
+
+        throw new IOException($"数据目录不可用：{path}（{error}）");
+    }
+
+    /// <summary>迁移完成后写入的幂等标记文件名。</summary>
+    private const string MigrationMarkerFileName = ".legacy-migrated";
+
+    /// <summary>
+    /// 测试环境隔离重定向旧数据目录（仅单元测试使用）。
+    /// </summary>
+    internal static string? OverrideLegacyUserDataDir { get; set; }
+
+    /// <summary>
+    /// 获取传统用户目录下的旧数据目录路径（%UserProfile%/.blue random）。
+    /// 仅用于手动迁移，不再作为默认存储位置。
+    /// </summary>
+    /// <returns>旧数据目录绝对路径。</returns>
+    public static string GetLegacyUserDataDir()
+    {
+        if (!string.IsNullOrEmpty(OverrideLegacyUserDataDir))
+        {
+            return OverrideLegacyUserDataDir;
+        }
+
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string dir = Path.Combine(userProfile, ".blue random");
-        Directory.CreateDirectory(dir);
-        return dir;
+        return Path.Combine(userProfile, ".blue random");
+    }
+
+    /// <summary>
+    /// 判断是否存在可迁移的传统用户数据（用于前端迁移入口显隐）。
+    /// 已迁移过、新旧目录相同、或旧目录中没有实际用户数据时均返回 false。
+    /// </summary>
+    /// <returns>存在可迁移数据返回 true，否则 false。</returns>
+    public static bool HasLegacyUserData()
+    {
+        string legacyDir = GetLegacyUserDataDir();
+        string newDir = GetUserDataDir();
+
+        if (!Directory.Exists(legacyDir)) return false;
+        if (PathsEqual(legacyDir, newDir)) return false;
+        if (File.Exists(Path.Combine(newDir, MigrationMarkerFileName))) return false;
+
+        if (File.Exists(Path.Combine(legacyDir, "config.yaml"))) return true;
+        return HasAnyEntries(Path.Combine(legacyDir, "classes")) ||
+               HasAnyEntries(Path.Combine(legacyDir, "customs"));
+    }
+
+    /// <summary>
+    /// 将传统用户目录下的用户数据迁移到运行目录数据目录。
+    /// <para>
+    /// 迁移清单仅包含用户资产：config.yaml、classes/、customs/、.SHA256。
+    /// 运行时产物（EBWebView/、cache/、log.txt、uiaccess.dll）不迁移，避免覆盖正在使用的文件。
+    /// </para>
+    /// </summary>
+    /// <param name="message">成功或失败的可读说明。</param>
+    /// <returns>迁移成功返回 true。</returns>
+    public static bool MigrateFromLegacy(out string message)
+    {
+        message = string.Empty;
+        string legacyDir = GetLegacyUserDataDir();
+        string newDir = GetUserDataDir();
+
+        if (!Directory.Exists(legacyDir))
+        {
+            message = "未找到旧配置目录。";
+            return false;
+        }
+        if (PathsEqual(legacyDir, newDir))
+        {
+            message = "新旧数据目录相同，无需迁移。";
+            return false;
+        }
+
+        string legacyConfigPath = Path.Combine(legacyDir, "config.yaml");
+        if (!File.Exists(legacyConfigPath))
+        {
+            message = "旧配置目录中不存在 config.yaml。";
+            return false;
+        }
+
+        try
+        {
+            // 1. 先校验旧配置可解析，避免把损坏配置覆盖到新目录
+            string rawYaml = File.ReadAllText(legacyConfigPath, Encoding.UTF8);
+            var parsedLegacyConfig = _deserializer.Deserialize<RootConfig>(rawYaml);
+            if (parsedLegacyConfig == null)
+            {
+                message = "旧配置文件为空或格式无效。";
+                AppLogger.Warn("ConfigService", message);
+                return false;
+            }
+
+            // 2. 备份新目录中已存在的配置
+            string targetConfigPath = Path.Combine(newDir, "config.yaml");
+            if (File.Exists(targetConfigPath))
+            {
+                File.Copy(targetConfigPath, targetConfigPath + ".bak", overwrite: true);
+            }
+
+            // 3. 原子替换主配置
+            string tempConfigPath = targetConfigPath + ".tmp";
+            File.Copy(legacyConfigPath, tempConfigPath, overwrite: true);
+            File.Move(tempConfigPath, targetConfigPath, overwrite: true);
+
+            // 4. 复制用户数据目录（不包含运行时缓存）
+            CopyDirectory(Path.Combine(legacyDir, "classes"), Path.Combine(newDir, "classes"));
+            CopyDirectory(Path.Combine(legacyDir, "customs"), Path.Combine(newDir, "customs"));
+
+            // 5. 迁移密码保护文件
+            string legacySecurity = Path.Combine(legacyDir, ".SHA256");
+            if (File.Exists(legacySecurity))
+            {
+                File.Copy(legacySecurity, Path.Combine(newDir, ".SHA256"), overwrite: true);
+            }
+
+            // 6. 写入幂等标记：即使旧目录重命名失败，也不会重复迁移
+            File.WriteAllText(
+                Path.Combine(newDir, MigrationMarkerFileName),
+                DateTime.Now.ToString("O"),
+                Encoding.UTF8);
+
+            // 7. 尽力重命名旧目录，失败仅记录警告
+            TryRenameLegacyDir(legacyDir);
+
+            message = "旧配置迁移完成。";
+            AppLogger.Info("ConfigService", message);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"迁移失败：{ex.Message}";
+            AppLogger.Error("ConfigService", "旧配置迁移失败", ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 迁移成功后尽力将旧目录重命名，避免重复迁移。
+    /// </summary>
+    private static void TryRenameLegacyDir(string legacyDir)
+    {
+        try
+        {
+            string migratedDir = legacyDir + ".migrated";
+            if (Directory.Exists(migratedDir))
+            {
+                Directory.Delete(migratedDir, true);
+            }
+            Directory.Move(legacyDir, migratedDir);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn("ConfigService", $"旧目录重命名失败（不影响迁移结果）: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 判断两个目录是否为同一路径。
+    /// </summary>
+    private static bool PathsEqual(string left, string right)
+    {
+        return string.Equals(
+            Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar),
+            Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 判断目录是否存在且包含任意条目。
+    /// </summary>
+    private static bool HasAnyEntries(string dir)
+    {
+        if (!Directory.Exists(dir)) return false;
+        try
+        {
+            using var enumerator = Directory.EnumerateFileSystemEntries(dir).GetEnumerator();
+            return enumerator.MoveNext();
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 递归复制目录内容（源目录不存在时直接返回）。
+    /// </summary>
+    private static void CopyDirectory(string sourceDir, string destDir)
+    {
+        if (!Directory.Exists(sourceDir)) return;
+
+        Directory.CreateDirectory(destDir);
+        foreach (string file in Directory.GetFiles(sourceDir))
+        {
+            File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), overwrite: true);
+        }
+        foreach (string subDir in Directory.GetDirectories(sourceDir))
+        {
+            CopyDirectory(subDir, Path.Combine(destDir, Path.GetFileName(subDir)));
+        }
     }
 
     /// <summary>
@@ -209,19 +475,32 @@ public static class YamlConfigService
     /// 将配置对象清洗、格式化带注释后原子持久化写入主配置文件。
     /// </summary>
     /// <param name="config">待保存的配置对象。</param>
-    public static void SaveConfig(RootConfig config)
+    /// <returns>写入成功返回 true；IO 失败返回 false（调用方必须据此反馈用户）。</returns>
+    public static bool SaveConfig(RootConfig config)
     {
         string path = GetConfigFilePath();
+        string tempPath = path + ".tmp";
         try
         {
             var normalized = Normalize(config);
             string yaml = ToYamlWithComments(normalized);
-            File.WriteAllText(path, yaml, Encoding.UTF8);
+            File.WriteAllText(tempPath, yaml, Encoding.UTF8);
+            File.Move(tempPath, path, overwrite: true);
             AppLogger.Info("ConfigService", "配置文件已持久化落盘");
+            return true;
         }
         catch (Exception ex)
         {
             AppLogger.Error("ConfigService", "保存 config.yaml 失败", ex);
+            try
+            {
+                if (File.Exists(tempPath)) File.Delete(tempPath);
+            }
+            catch
+            {
+                // 清理临时文件失败可忽略
+            }
+            return false;
         }
     }
 
@@ -259,6 +538,13 @@ public static class YamlConfigService
         if (string.IsNullOrWhiteSpace(cfg.ProtocolVersion))
         {
             cfg.ProtocolVersion = AppVersion.Codename;
+        }
+
+        // UIAccess 必须依赖管理员权限，关闭管理员启动时强制清除残留的 UIAccess 开关，
+        // 避免历史配置导致每次启动仍然触发 UAC 提权。
+        if (!cfg.Admin.RequireAdminOnLaunch)
+        {
+            cfg.Admin.UiAccessEnabled = false;
         }
 
         // 悬浮按钮数值边界裁剪

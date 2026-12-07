@@ -61,9 +61,9 @@
 
 ### 5. 多班级服务 (`ClassManagerService`)
 - **1. 标题**: `ClassManagerService`
-- **2. 用途**: 负责班级配置的本地读写与多班级管理。每个班级对应独立的 YAML 文件 `~/.blue random/classes/{classId}.yaml`。
+- **2. 用途**: 负责班级配置的本地读写与多班级管理。每个班级对应独立的 YAML 文件（运行目录）`.blue random/classes/{classId}.yaml`。
 - **3. 参数**:
-  - `GetClassesDir()`: 获取并确保 `~/.blue random/classes` 目录存在。
+  - `GetClassesDir()`: 获取并确保运行目录 `.blue random/classes` 目录存在。
   - `EnsureInitialized(RootConfig config)`: 初始化默认班级（`classes_default`）并与主配置 `ActiveClassId` / `StudentList` 执行双向校准。
   - `ListClasses()`: 扫描 `classes_*.yaml` 并返回所有班级列表（默认班级排在最前）。
   - `CreateClass(string name)`: 生成 `classes_xxxxxxxxx` 唯一 ID 并创建空班级文件。
