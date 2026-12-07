@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:res="clr-namespace:BlueRandom.Modules.ResourceProvider"
         Title="Blue Random Initializer"
-        Height="330" Width="530"
+        Height="360" Width="680"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -39,99 +39,151 @@
     </Window.Resources>
 
     <Grid Margin="12">
-        <!-- 独立底层阴影：纯投影，不包含任何文本与内容，彻底隔离像素着色器栅格化以保证超高清矢量渲染 -->
-        <Border Background="#F4F8FD"
-                CornerRadius="16"
+        <!-- ============================================================
+             分层结构（自底向上）：
+               ① 底板 BaseBoard   —— 背景 + 边框 + 阴影
+               ② 背景图 ArtLayer   —— launcher.png 右侧满高，整体半透明 + 左隐
+               ③ 内容层 ContentLayer —— 顶部标题、状态文字、进度条
+             ============================================================ -->
+
+        <!-- 独立底层阴影：纯投影，不包含任何内容 -->
+        <Border x:Name="ShadowBoard"
+                Background="#F5FBFF"
+                CornerRadius="18"
                 Margin="0">
             <Border.Effect>
-                <DropShadowEffect Color="#004B96" BlurRadius="20" ShadowDepth="4" Opacity="0.22" RenderingBias="Performance"/>
+                <DropShadowEffect x:Name="ShadowEffect"
+                                  Color="#000000" BlurRadius="26" ShadowDepth="5"
+                                  Opacity="0.20" RenderingBias="Performance"/>
             </Border.Effect>
         </Border>
 
-        <!-- 主内容卡片：无任何 Effect 影响，直绘硬件矢量字体与高清图标 -->
-        <Border CornerRadius="16" Background="#F4F8FD" BorderBrush="#128AFA" BorderThickness="2"
+        <!-- ① 底板：背景微染 + 主题色边框，裁剪一切子元素 -->
+        <Border x:Name="BaseBoard"
+                CornerRadius="18"
+                BorderThickness="2"
+                BorderBrush="#128AFA"
+                Background="#F5FBFF"
                 ClipToBounds="True">
             <Grid>
-                <!-- 科技风装饰条纹背景 -->
-                <Canvas HorizontalAlignment="Right" VerticalAlignment="Top" Width="180" Height="180" Opacity="0.08">
-                    <Path Fill="#128AFA" Data="M0,0 L180,0 L180,180 Z"/>
-                </Canvas>
+                <!-- ② 背景立绘：只显示上部（底部 40% 溢出裁切），整体半透明，
+                        并以从左到右的透明遮罩实现「右显左隐」的虚化过渡 -->
+                <Grid x:Name="ArtHost"
+                      HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                      ClipToBounds="True">
+                    <Image x:Name="ArtImage"
+                           Stretch="Fill"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Top"
+                           Opacity="0.55"
+                           RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Offset="0.00" Color="#00FFFFFF"/>
+                                <GradientStop Offset="0.34" Color="#38FFFFFF"/>
+                                <GradientStop Offset="0.62" Color="#B0FFFFFF"/>
+                                <GradientStop Offset="0.86" Color="#FFFFFFFF"/>
+                                <GradientStop Offset="1.00" Color="#FFFFFFFF"/>
+                            </LinearGradientBrush>
+                        </Image.OpacityMask>
+                    </Image>
+                </Grid>
 
-                <!-- 右上角版本代号徽标 (Initializer UI 右上角显示版本代号) -->
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" 
-                        Margin="0,16,18,0"
-                        Background="#15128AFA" 
-                        BorderBrush="#35128AFA" 
-                        BorderThickness="1" 
-                        CornerRadius="8" 
-                        Padding="8,3">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtCodename" 
-                                   Text="Unknown" 
-                                   FontFamily="{x:Static res:ResourceCache.CustomFont}"
-                                   FontSize="11" 
-                                   FontWeight="Bold" 
-                                   Foreground="#128AFA"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
+                <!-- ②-b 主题色氛围：自左向右的柔和光晕，让主题色与背景立绘自然融合 -->
+                <Border x:Name="TintOverlay" IsHitTestVisible="False">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Offset="0.00" Color="#00128AFA"/>
+                            <GradientStop Offset="0.50" Color="#00128AFA"/>
+                            <GradientStop Offset="1.00" Color="#1C128AFA"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
                 </Border>
 
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30,20,30,30">
-                    <!-- 应用主标题与图标 -->
-                    <Image x:Name="LogoImage" Width="72" Height="72" Margin="0,0,0,12" 
-                           RenderOptions.BitmapScalingMode="HighQuality"
-                           SnapsToDevicePixels="True"/>
-                    
-                    <TextBlock Text="蔚蓝点名 | Blue Random" 
-                               FontFamily="{x:Static res:ResourceCache.CustomFont}"
-                               FontSize="24" 
-                               FontWeight="Bold" 
-                               Foreground="#2B4B6F" 
-                               HorizontalAlignment="Center" />
+                <!-- ③ 内容层 -->
+                <Grid Margin="34,26,34,26">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                    <TextBlock Text="应用数据初始化中 | Initializing Data..." 
-                               FontFamily="{x:Static res:ResourceCache.CustomFont}"
-                               FontSize="13" 
-                               FontWeight="SemiBold" 
-                               Foreground="#5D7A9C" 
-                               HorizontalAlignment="Center" 
-                               Margin="0,4,0,24"/>
+                    <!-- 顶部：版本代号徽标 -->
+                    <Border x:Name="CodenameBadge"
+                            Grid.Row="0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Background="#18128AFA"
+                            BorderBrush="#38128AFA"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="9,3">
+                        <TextBlock x:Name="TxtCodename"
+                                   Text="Unknown"
+                                   FontFamily="{x:Static res:ResourceCache.CustomFont}"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   Foreground="#128AFA"
+                                   VerticalAlignment="Center"/>
+                    </Border>
 
-                    <!-- 状态描述文字 -->
-                    <TextBlock x:Name="StatusText" 
-                               Text="正在启动..." 
-                               FontFamily="{x:Static res:ResourceCache.CustomFont}"
-                               FontSize="12" 
-                               Foreground="#128AFA" 
-                               HorizontalAlignment="Center" 
-                               Margin="0,0,0,8"/>
+                    <!-- 中部：主标题区（左对齐，与右侧立绘分列；标题为视觉主体） -->
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="4,0,0,0">
+                        <Image x:Name="LogoImage" Width="88" Height="88"
+                               HorizontalAlignment="Left"
+                               Margin="0,0,0,16"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               SnapsToDevicePixels="True"/>
 
-                    <!-- 扁平进度条 -->
-                    <Grid Width="380" Height="8">
-                        <!-- 背景轨道 -->
-                        <Border CornerRadius="4" Background="#D5E6F8"/>
-                        <!-- 进度填充条 -->
-                        <Border x:Name="ProgressBarFill" 
-                                CornerRadius="4" 
-                                Background="#128AFA" 
-                                HorizontalAlignment="Left" 
-                                Width="0">
-                            <Border.Effect>
-                                <DropShadowEffect Color="#128AFA" BlurRadius="6" ShadowDepth="0" Opacity="0.6"/>
-                            </Border.Effect>
-                        </Border>
-                    </Grid>
+                        <TextBlock Text="蔚蓝点名"
+                                   FontFamily="{x:Static res:ResourceCache.CustomFont}"
+                                   FontSize="46"
+                                   FontWeight="Bold"
+                                   Foreground="#2B4B6F"
+                                   HorizontalAlignment="Left"/>
 
-                    <!-- 百分比数字 -->
-                    <TextBlock x:Name="PercentText" 
-                               Text="0%" 
-                               FontFamily="{x:Static res:ResourceCache.CustomFont}"
-                               FontSize="11" 
-                               Foreground="#8CA5C2" 
-                               HorizontalAlignment="Right" 
-                               Width="380"
-                               Margin="0,6,0,0"/>
-                </StackPanel>
+                        <TextBlock Text="Blue Random"
+                                   FontFamily="{x:Static res:ResourceCache.CustomFont}"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   Foreground="#8CA5C2"
+                                   HorizontalAlignment="Left"
+                                   Margin="0,4,0,0"/>
+
+                        <TextBlock x:Name="StatusText"
+                                   Text="正在启动..."
+                                   FontFamily="{x:Static res:ResourceCache.CustomFont}"
+                                   FontSize="13"
+                                   Foreground="#128AFA"
+                                   HorizontalAlignment="Left"
+                                   Margin="0,22,0,0"/>
+                    </StackPanel>
+
+                    <!-- 底部：进度条 + 百分比 -->
+                    <StackPanel Grid.Row="2">
+                        <Grid Height="8" Width="340" HorizontalAlignment="Left">
+                            <Border x:Name="ProgressTrack" CornerRadius="4" Background="#D5E6F8"/>
+                            <Border x:Name="ProgressBarFill"
+                                    CornerRadius="4"
+                                    Background="#128AFA"
+                                    HorizontalAlignment="Left"
+                                    Width="0">
+                                <Border.Effect>
+                                    <DropShadowEffect x:Name="ProgressGlow"
+                                                      Color="#128AFA" BlurRadius="7"
+                                                      ShadowDepth="0" Opacity="0.65"/>
+                                </Border.Effect>
+                            </Border>
+                        </Grid>
+
+                        <TextBlock x:Name="PercentText"
+                                   Text="0%"
+                                   FontFamily="{x:Static res:ResourceCache.CustomFont}"
+                                   FontSize="11"
+                                   Foreground="#8CA5C2"
+                                   HorizontalAlignment="Left"
+                                   Margin="0,7,0,0"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

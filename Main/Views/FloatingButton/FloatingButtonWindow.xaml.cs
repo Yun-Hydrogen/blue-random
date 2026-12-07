@@ -21,7 +21,6 @@
 using System;
 using System.ComponentModel;
 using System.IO;
-using System.Media;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -87,7 +86,6 @@ public partial class FloatingButtonWindow : Window
     private bool _hasTouchDragged = false;
     private int _pickerAnimVersion = 0;
     private bool _isRealClose = false;
-    private SoundPlayer? _clickSoundPlayer;
 
     /// <summary>
     /// 悬浮按钮业务与控制逻辑控制器。
@@ -153,7 +151,6 @@ public partial class FloatingButtonWindow : Window
         }
         catch { }
 
-        InitAudio();
         Loaded += OnLoaded;
     }
 
@@ -245,24 +242,15 @@ public partial class FloatingButtonWindow : Window
     }
 
     /// <summary>
-    /// 从全内存资源缓存中初始化按键音效播放器。
+    /// 触发按键交互短音效回放：委托独立音频服务播放内置点击音，可叠加即时重入。
     /// </summary>
-    private void InitAudio()
+    private static void PlayClickSound()
     {
-        byte[]? soundBytes = ResourceCache.GetAudioBytes("button_click.wav");
-        if (soundBytes != null)
+        AudioIpc.Play(AudioTrack.Ui, new AudioPlayRequest
         {
-            try
-            {
-                var ms = new MemoryStream(soundBytes);
-                _clickSoundPlayer = new SoundPlayer(ms);
-                _clickSoundPlayer.Load();
-            }
-            catch
-            {
-                // 忽略音频初始化失败
-            }
-        }
+            BuiltinKey = "button_click.wav",
+            VolumePercent = 100
+        });
     }
 
     /// <summary>
@@ -287,21 +275,6 @@ public partial class FloatingButtonWindow : Window
             }
         };
         topTimer.Start();
-    }
-
-    /// <summary>
-    /// 触发按键交互短音效回放。
-    /// </summary>
-    private void PlayClickSound()
-    {
-        try
-        {
-            _clickSoundPlayer?.Play();
-        }
-        catch
-        {
-            // 忽略音频播放异常
-        }
     }
 
     /// <summary>

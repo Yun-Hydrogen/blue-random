@@ -41,7 +41,7 @@
   - 无输入参数。
   - **返回值** (`Task<CoreWebView2Environment>`): 返回用于初始化 WebView2 控件的环境配置对象。
 - **4. 注意事项**:
-  - 独立使用 `%UserProfile%\.blue random\EBWebView` 目录存储用户 Cookie 与 Storage，杜绝多线程 COM 套间访问同一用户目录引起的 `0x80010106` 冲突。
+  - 独立使用运行目录 `.blue random\EBWebView` 存储用户 Cookie 与 Storage，杜绝多线程 COM 套间访问同一用户目录引起的 `0x80010106` 冲突。
   - 当前架构中仅配置面板使用 WebView2（结果演播窗已重写为 DirectComposition），无需创建多个环境。
 
 ---
@@ -51,7 +51,7 @@
 - **2. 用途**: 供前端页面在加载时读取当前应用的版本号、版本发布代号、管理员权限状态、UIAccess 特权状态、`uiaccess.dll` 可用性、配置文件路径与可执行文件路径。
 - **3. 参数**:
   - 无输入参数。
-  - **返回值** (`string`): JSON 字符串，包含 `version`、`codename`、`isAdmin`、`isUiAccess`、`uiAccessDllExists`、`configPath`、`configDir`、`exePath` 字段。
+  - **返回值** (`string`): JSON 字符串，包含 `version`、`codename`、`isAdmin`、`isUiAccess`、`uiAccessDllExists`、`configPath`、`configDir`、`legacyConfigExists`、`exePath` 字段。
 - **4. 注意事项**:
   - 本方法通过 `[ComVisible(true)]` 暴露给 JavaScript `window.chrome.webview.hostObjects.nativeBridge.GetAppInfoJson()` 直接调用。
 
@@ -63,16 +63,18 @@
   - `GetConfigYaml()`: 读取当前正在运行的带中文注释的完整 `config.yaml` 文本内容。
   - `SaveConfigYaml(string yaml)`: 调用 `BackendScheduler.SaveAndApplyConfig(yaml)` 执行反序列化校验、同步当前班级文件、持久化落盘并向 `Fcb`/`Frw`/`Lrw` 广播热更新。
   - `ResetConfig()`: 触发 `ConfigReset` 并调用 `SecurityService.ResetAllConfig()` 重置配置与刷新各窗口。
+  - `MigrateOldConfigJson()`: 将 `%UserProfile%/.blue random` 中的用户数据迁移到运行目录数据目录，返回 `{ ok, message }` JSON；成功后会重载 `ConfigCache` 并广播热更新，前端随后自动重启应用。
 - **3. 参数**:
-  - `SaveConfigYaml(string yaml)` 返回 `bool`；`ResetConfig()` 返回 `bool`。
+  - `SaveConfigYaml(string yaml)` 返回 `bool`；`ResetConfig()` 返回 `bool`；`MigrateOldConfigJson()` 返回 `string` (JSON)。
 - **4. 注意事项**:
   - 保存成功后所有视图界面瞬间热更新，无需重启程序。
+  - `SaveConfigYaml` 在写盘失败时返回 false，且不会更新内存 `ConfigCache`，前端必须展示失败提示。
 
 ---
 
 ### 6. 多班级管理接口 (`NativeBridge.GetClassesJson` 等)
 - **1. 标题**: `GetClassesJson` / `CreateClassJson` / `RenameClass` / `DeleteClass`
-- **2. 用途**: 提供多班级列表查询、新建、重命名与删除接口。数据独立持久化于 `~/.blue random/classes/{classId}.yaml`。
+- **2. 用途**: 提供多班级列表查询、新建、重命名与删除接口。数据独立持久化于运行目录 `.blue random/classes/{classId}.yaml`。
 - **3. 参数**:
   - `GetClassesJson()`: 返回 `{ ok, activeClassId, classes }` JSON 字符串。
   - `CreateClassJson(string name)`: 创建新班级并设为当前激活班级，返回 `{ ok, class }` JSON。
@@ -102,14 +104,14 @@
   - 更新与日志：`CheckUpdateJson()`（异步调用 `UpdateService.CheckUpdateAsync()`）、`DownloadUpdateJson(downloadUrl, expectedSize)`（流式下载并推送进度）、`CancelUpdateDownload()`、`ApplyDownloadedUpdateJson(stagedPath)`（启动替换脚本并退出重启）、`GetChangelog()`。
   - 安全锁：`IsSecurityEnabled()`、`VerifyPassword(string pwd)`、`SetPassword(string pwd)`、`DisablePassword(string pwd)`、`ResetAllConfig()`。
 - **3. 注意事项**:
-  - 密码哈希独立存储在 `~/.blue random/.SHA256`，采用 `CryptographicOperations.FixedTimeEquals` 恒定时间比对。
+  - 密码哈希独立存储在运行目录 `.blue random/.SHA256`，采用 `CryptographicOperations.FixedTimeEquals` 恒定时间比对。
 
 ---
 
 ### 9. 日志查询与投递 (`NativeBridge.GetLogsJson` / `Log`)
 - **1. 标题**: `NativeBridge.GetLogsJson` 与 `NativeBridge.Log`
 - **2. 用途**: 
-  - `GetLogsJson(int maxLines)`: 读取 `~/.blue random/log.txt` 末尾最多 `maxLines` 行，解析为 `{ id, time, level, text }` JSON 数组供前端“运行日志”面板轮询展示。
+  - `GetLogsJson(int maxLines)`: 读取运行目录 `.blue random/log.txt` 末尾最多 `maxLines` 行，解析为 `{ id, time, level, text }` JSON 数组供前端“运行日志”面板轮询展示。
   - `Log(string level, string message)`: 接收前端日志并转递至 `AppLogger`（标签 `"WebUI"`）。
 - **3. 参数**:
   - `GetLogsJson(int maxLines)`: **返回值** (`string`) 为日志实体列表 JSON。

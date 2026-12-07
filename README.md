@@ -8,18 +8,17 @@
 
 ## 项目简介 ✨
 
-蔚蓝点名 NEXT版本基于 **.NET 10 (C# / WPF) + WebView2 (Vue 3 + Vite)** 重构的现代化桌面随机点名工具，灵感来源于 **《蔚蓝档案(Blue Archive)》** 的学生招募动画。悬浮按钮常驻桌面，一键触发抽取动画，有趣的招募动画为枯燥的课堂教学添加乐趣。
+蔚蓝点名 灵感来源于 **《蔚蓝档案(Blue Archive)》** 的学生招募动画，是用于课堂教学的现代化随机点名工具。悬浮按钮常驻桌面，一键触发抽取动画，有趣的招募动画为枯燥的课堂教学添加乐趣。
 
 ## 功能特性 🎯
 - 🪟 悬浮按钮快速抽取
 - ✉️ ~~不那么~~仿《蔚蓝档案》的招募动画
 - 📌 结果暂留浮窗：抽取结束后在屏幕右上角滑入保留上一轮结果，支持自定义外观、滑入/滑出动画与自动关闭进度条，可随时关闭
-- 👥 纯领域加权无偏抽卡引擎（支持轮盘赌与 Efraimidis-Spirakis 加权无放回抽样）
+- 👥 纯领域加权无偏抽卡引擎（支持轮盘赌与 Efraimidis-Spirakis 加权无放回抽样）, 允许/禁止重复抽取开关
 - 📋 快捷多班级名单与权重管理
-- 🔁 允许/禁止重复抽取开关
-- ⚙️ 现代化 UI 配置面板 (Powered by [RizUI](https://github.com/Yun-Hydrogen/riz-ui) & WebView2)
-- 🔝 UIAccess 置顶增强与任务计划静默自启
-- 🔒 SHA-256 安全密码锁，防止学生误改配置
+- ⚙️ 现代化 UI (Powered by [RizUI](https://github.com/Yun-Hydrogen/riz-ui) & WebView2)
+- 🔝 UIAccess 置顶增强 (Powered by [RunUIAccess](https://github.com/shc0743/RunUIAccess))
+- 🔒 安全密码锁，防止误改配置
 
 ## 快速开箱 📦
 
@@ -31,6 +30,8 @@
 - 在"结果浮窗"Tab 设置抽取动画的外观；上传自定义**抽取音效**与**背景音乐**；开启**结果暂留浮窗**。
 - 在"高级设置"Tab 管理开机自启、置顶权限、管理员密码保护等选项。
 - 一切就绪，开始使用~~抽卡~~吧！
+
+> **数据目录**：所有配置、班级名单、自定义资源与日志均存放于**程序运行目录**下的 `.blue random` 文件夹（启动时会校验该目录可写）。从旧版本（`%UserProfile%\.blue random`）升级的用户，可在"高级设置 → 配置管理 → 从旧配置迁移"一键迁移。
 
 ## For Dev - 项目结构 📁
 
@@ -46,7 +47,8 @@
 │   └── Modules/              功能模块
 │       ├── Initializer/      启动流水线与系统特权
 │       ├── WebUIBridger/     WebView2 宿主与 NativeBridge
-│       ├── RandomProvider/   抽卡算法、调度器、名单与结果音效
+│       ├── AudioProvider/    独立音频服务（音效 / BGM / 点击音）
+│       ├── RandomProvider/   抽卡算法、调度器与名单管理
 │       ├── ConfigProvider/   YAML 配置、缓存与安全凭据
 │       ├── ResourceProvider/ 资源缓存与自定义资源
 │       ├── ApiBridge/        IPC 通道与更新检查
@@ -97,6 +99,7 @@ Resources
   │   ├─app.ico 
   │   ├─Arona_Empty.png   Blue Archive 游戏内UI资源 版权归其所有方
   │   ├─BlueRandom.png
+  │   ├─launcher.png      Blue Archive 游戏内立绘资源 版权归其所有方（启动器背景）
   │   ├─Letter_Rainbow.png        Blue Archive 游戏内UI资源 版权归其所有方
   │   ├─Letter_Gold.png        Blue Archive 游戏内UI资源 版权归其所有方
   │   ├─Letter_Blue.png        Blue Archive 游戏内UI资源 版权归其所有方

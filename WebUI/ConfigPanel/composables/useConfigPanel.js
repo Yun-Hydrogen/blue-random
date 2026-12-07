@@ -547,6 +547,27 @@ export function useConfigPanel() {
   }
 
   /*
+   * migrateOldConfig() —— 从传统用户目录迁移旧配置与数据
+   *
+   * 迁移成功：提示并自动重启，确保所有模块从新目录重新加载。
+   * 迁移失败：展示后端返回的具体原因（例如旧配置损坏、文件被占用）。
+   */
+  async function migrateOldConfig() {
+    if (!window.configPanelApi) return
+    try {
+      const r = await window.configPanelApi.migrateOldConfig?.()
+      if (r?.ok) {
+        showToast('info', '旧配置迁移完成', '应用即将自动重启')
+        setTimeout(() => { appRestart() }, 1200)
+      } else {
+        showToast('error', '迁移失败', r?.message || '未知错误')
+      }
+    } catch (error) {
+      showToast('error', '迁移失败', String((error && error.message) || error))
+    }
+  }
+
+  /*
    * fetchLogs(maxLines) —— 从主进程拉取磁盘日志文件内容。
    *
    * 这是 TabLogs 组件的核心数据源。替代了旧的 SSE 方案。
@@ -864,6 +885,15 @@ export function useConfigPanel() {
     updateSlider()
 
     /*
+     * 注册宿主配置推送回调：
+     * 保存失败回滚（OverwriteConfig）与悬浮球坐标防抖落盘（FetchConfig）
+     * 都会通过 window.__onConfigUpdated 推送最新 YAML，这里同步刷新草稿。
+     */
+    window.configPanelApi?.onConfigUpdated?.((cfg) => {
+      if (cfg) Object.assign(draft, JSON.parse(JSON.stringify(cfg)))
+    })
+
+    /*
      * 步骤 ②：安全门禁
      * 启用密码保护时先锁定（显示遮罩），解锁后再加载配置。
      * 未启用则直接加载。
@@ -919,6 +949,7 @@ export function useConfigPanel() {
     createStartupTask,
     resetConfig,
     showInExplorer,
+    migrateOldConfig,
     fetchLogs,
 
     /* ---- 更新检查 ---- */

@@ -11,7 +11,7 @@
 - **1. 标题**: `AppLogger`
 - **2. 用途**: 为整个应用程序提供线程安全的分级日志记录。支持控制台彩色高亮输出，并将运行日志同步追加写入用户数据目录下的 `log.txt`，供前端配置面板实时轮询读取。
 - **3. 参数**:
-  - `Initialize(string userDataDir)`: 创建用户数据目录并重置 `~/.blue random/log.txt`，写入启动时间戳头。
+  - `Initialize(string userDataDir)`: 创建用户数据目录并重置运行目录 `.blue random/log.txt`，写入启动时间戳头。
   - `Info(string module, string message)`: 记录常规信息日志（`INFO`）。
   - `Warn(string module, string message)`: 记录潜在异常或降级运行警告（`WARN`）。
   - `Error(string module, string message, Exception? ex = null)`: 记录严重错误及异常类型、消息与堆栈明细（`ERROR`）。

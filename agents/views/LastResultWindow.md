@@ -15,7 +15,7 @@
   - **返回值** (`void`)。
 - **4. 注意事项**:
   - 采用 `CubicEase (EaseOut)` 缓动（0.3s），视觉柔和不突兀。
-  - **平铺两列瀑布流**: 单人抽取呈现满宽方块（286 DIP，高 46 DIP，字号 18 DIP 加粗居中）；多人抽取采用居中对齐的 `WrapPanel` 两列瀑布流平铺，**卡片长度依姓名长短自适应计算（96 ~ 140 DIP，高 40 DIP，字号 15.5 DIP）**，且每行至多容纳 2 张卡片，移除多余圆点直接居中展示加粗姓名。
+  - **两列定宽平铺**: 单人抽取呈现满宽方块（286 DIP，高 46 DIP，字号 18 DIP 加粗居中）；多人抽取采用居中对齐的 `WrapPanel` 两列平铺，**所有姓名片等宽 134 DIP**（高 40 DIP，字号 15.5 DIP），每列连同 3 DIP 边距实占 140 DIP，两列合计 280 DIP 恰好贴合 286 DIP 内容区并保留两侧各 3 DIP 呼吸空间，网格整齐不参差。
   - 每次重新展示前自动复位滑块位移（`ResetSlide`），并启动新一轮的自动关闭倒计时。
 
 ---
@@ -61,7 +61,7 @@
 - **2. 用途**: 将抽取的学生列表（`CalledStudents`）映射为用于 WPF 数据绑定的方块磁贴视图模型集合（`List<LastResultRow>`）。
 - **3. 参数**:
   - `BuildRows(IReadOnlyList<CalledStudent> students, double opacity = 1.0)`: 生成包含尺寸、字号、背景与边框画刷的行模型。
-  - `ComputeBlockWidth(string? name)`: 根据姓名视觉字符长度将卡片长度映射在 `[96, 140]` DIP 之间。
+  - `ContentWidth` / `MultiColumnBlockWidth` / `SingleBlockWidth`: 布局常量。内容区 286 DIP；多人时每张姓名片固定 134 DIP；单人时占满 286 DIP。
   - `PaletteFor(string? letterColor, double opacity)`: 根据学生品阶（`rainbow`、`gold`、`blue`）换算淡色背景画刷与柔和边框画刷，并注入卡片的不透明度。
   - **返回值** (`List<LastResultRow>`): 包含 `Name`、`BackgroundBrush`、`BorderBrush`、`BadgeBrush`、`BlockWidth`、`BlockHeight`、`FontSize` 的实体列表。
 - **4. 注意事项**:
@@ -69,6 +69,6 @@
     - 彩光 (`rainbow`): 淡雅紫粉底色 `#F6EEFF` + 柔紫边框 `#DFCAFF`
     - 金光 (`gold`): 暖金奶黄底色 `#FFF9E6` + 柔金边框 `#FFE194`
     - 蓝光 (`blue`): 天蓝微风底色 `#EDF8FF` + 浅蓝边框 `#BCE4FF`
-  - **两列瀑布流契约**: 单人抽取为 286 DIP 满宽方块（字号 18 DIP 加粗居中）；多人抽取（2~10 人）卡片依据字数线性梯度伸缩（96~140 DIP，字号 15.5 DIP SemiBold，高度 40 DIP），两列瀑布流自然排开。
+  - **两列定宽贴合契约**: 单人抽取为 286 DIP 满宽方块（字号 18 DIP 加粗居中）；多人抽取**所有姓名片等宽 134 DIP**（不随字数伸缩），字号 15.5 DIP SemiBold，高度 40 DIP。因 `DataTemplate` 中 `Margin="3"`，每列实占 140 DIP，两列合计 280 DIP，内容区 286 DIP，**两侧各余 3 DIP 作为呼吸空间**——网格整齐贴合边缘，不再参差不齐。
   - **无圆点干扰**: 项模板中移除了圆点徽标，文字直接在淡色磁贴中居中呈现。
   - **画刷冻结**: 所有由 `BrushOf` 生成的 `SolidColorBrush` 均显式调用 `Freeze()`，避免跨 STA 线程或绑定的性能损耗。

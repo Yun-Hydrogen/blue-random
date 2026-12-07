@@ -44,7 +44,20 @@ public static class StartupPipeline
     public static async Task<bool> RunAsync(SplashWindow splash, string[] args)
     {
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        string userDataDir = YamlConfigService.GetUserDataDir();
+
+        // 防御性复检：正常情况下 App.OnStartup 已完成门禁，此处应始终成功。
+        // 若失败，必须先解除启动器置顶，否则 MessageBox 会被 Topmost 窗口遮挡导致"卡死"假象。
+        if (!YamlConfigService.TryEnsureUserDataDir(out string userDataDir, out string dirError))
+        {
+            splash.Topmost = false;
+            MessageBox.Show(
+                splash,
+                $"数据目录不可写，无法继续运行。\n\n路径：{userDataDir}\n原因：{dirError}",
+                "启动错误 - Blue Random",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
 
         // -------------------------------------------------------------
         // Stage 0: 启动 (0% -> 10%)
@@ -52,6 +65,12 @@ public static class StartupPipeline
         splash.UpdateProgress(5, "正在初始化蔚蓝点名...");
         AppLogger.Initialize(userDataDir);
         AppLogger.Info("Pipeline", $"Blue Random 启动，运行基目录: {baseDir}");
+
+        // 启动器主题由 Initializer 自行构建（加载立绘、提取主导色、派生配色），
+        // 视图层只消费结果，不向其它模块索取任何素材。
+        // 放在日志初始化之后，确保素材加载或提色失败时能被记录。
+        splash.ApplyTheme(LauncherThemeBuilder.Build(baseDir, AppVersion.Codename));
+
         await Task.Delay(180); // 平滑视觉过渡
         splash.UpdateProgress(10, "初始化应用程序结束");
 
@@ -70,8 +89,9 @@ public static class StartupPipeline
             if (File.Exists(cfgPath))
             {
                 var tempCfg = YamlConfigService.LoadConfig(autoMigrate: false);
-                requireAdmin = tempCfg.Admin.RequireAdminOnLaunch;
                 requireUiAccess = tempCfg.Admin.UiAccessEnabled;
+                requireAdmin = tempCfg.Admin.RequireAdminOnLaunch || requireUiAccess;
+                AppLogger.Info("Pipeline", $"权限配置判定: requireAdmin={requireAdmin}, requireUiAccess={requireUiAccess} ({cfgPath})");
             }
         }
         catch
@@ -174,6 +194,9 @@ public static class StartupPipeline
         IpcBroker.Initialize();
         BackendScheduler.Initialize();
         await Task.Delay(120);
+
+        splash.UpdateProgress(88, "正在启动独立音频服务...");
+        AudioEngine.Initialize();
 
         splash.UpdateProgress(90, "正在唤醒各模块独立 UI 线程...");
         WindowManager.InitializeAllThreads();

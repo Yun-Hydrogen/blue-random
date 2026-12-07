@@ -245,6 +245,7 @@
           @check-update="checkUpdate"
           @reset-config="resetConfig"
           @show-in-explorer="showInExplorer"
+          @migrate-old-config="migrateOldConfig"
         />
 
         <!-- 关于应用 Tab -->
@@ -378,7 +379,7 @@ const {
 
   /* IPC 操作 */
   openConfigFile, openConfigDir, clearCache, adminElevate, appRestart,
-  createStartupTask, resetConfig, showInExplorer,
+  createStartupTask, resetConfig, showInExplorer, migrateOldConfig,
 
   /* 更新检查 */
   updateLoading, updateStatus, updateTitle, updateDetail, updateReleaseUrl,

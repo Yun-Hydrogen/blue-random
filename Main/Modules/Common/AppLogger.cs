@@ -24,7 +24,7 @@ public static class AppLogger
     /// 初始化日志记录器并指定工作日志目录。
     /// 每次冷启动时会创建目录并重置 log.txt 文件内容，打入启动时间戳头。
     /// </summary>
-    /// <param name="userDataDir">用户数据根目录（通常为 ~/.blue random）。</param>
+    /// <param name="userDataDir">用户数据根目录（通常为运行目录 .blue random）。</param>
     public static void Initialize(string userDataDir)
     {
         try

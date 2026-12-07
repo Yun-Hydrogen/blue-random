@@ -258,7 +258,7 @@ public class NativeBridge
     }
 
     /// <summary>
-    /// 在资源管理器中打开应用程序的用户数据存储目录 (%USERPROFILE%/.blue random/)。
+    /// 在资源管理器中打开应用程序的用户数据存储目录（运行目录 .blue random/）。
     /// </summary>
     public void OpenConfigFolder()
     {
@@ -331,6 +331,7 @@ public class NativeBridge
             uiAccessDllExists = WindowsSystemService.DoesUiAccessDllExist(),
             configPath = YamlConfigService.GetConfigFilePath(),
             configDir = YamlConfigService.GetUserDataDir(),
+            legacyConfigExists = YamlConfigService.HasLegacyUserData(),
             exePath = Environment.ProcessPath ?? ""
         };
         return JsonSerializer.Serialize(info, JsonOptions);
@@ -479,6 +480,36 @@ public class NativeBridge
     /// 重置全量配置到系统出厂缺省状态。
     /// </summary>
     public bool ResetAllConfig() => ResetConfig();
+
+    /// <summary>
+    /// 从传统用户目录（%UserProfile%/.blue random）迁移旧配置与数据到运行目录数据目录。
+    /// </summary>
+    /// <returns>包含 ok 与 message 的 JSON 字符串，供前端展示真实迁移结果。</returns>
+    public string MigrateOldConfigJson()
+    {
+        try
+        {
+            bool ok = YamlConfigService.MigrateFromLegacy(out string message);
+            if (ok)
+            {
+                var cfg = YamlConfigService.LoadConfig();
+                ClassManagerService.EnsureInitialized(cfg);
+                ConfigCache.Current = YamlConfigService.Normalize(cfg);
+                IpcBroker.Send(IpcMessage.Create(IpcAction.Get, IpcModule.Fcb, "ApplyProps", ConfigCache.GetFcbProps()));
+                IpcBroker.Send(IpcMessage.Create(IpcAction.Get, IpcModule.Fcb, "ApplyDefaultPickCount", ConfigCache.Current.PickCountDialog.DefaultCount));
+                IpcBroker.Send(IpcMessage.Create(IpcAction.Get, IpcModule.Frw, "ApplyProps", ConfigCache.GetFrwProps()));
+                IpcBroker.Send(IpcMessage.Create(IpcAction.Get, IpcModule.Lrw, "ApplyProps", ConfigCache.GetFrwProps()));
+                BackendScheduler.ApplyLastResultProps();
+                AppLogger.Info("NativeBridge", "旧配置迁移完成");
+            }
+            return JsonSerializer.Serialize(new { ok, message }, JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("NativeBridge", "旧配置迁移失败", ex);
+            return JsonSerializer.Serialize(new { ok = false, message = $"迁移失败：{ex.Message}" }, JsonOptions);
+        }
+    }
 
     // ========================================================================
     //  6. 窗口与日志

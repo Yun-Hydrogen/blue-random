@@ -1,7 +1,4 @@
 # 项目开发规范
-
-本文件为开发约定速查。命名条目统一按 **类别 — 规范命名 — 示例** 组织。
-
 ---
 
 ## 一、C# 命名
@@ -17,6 +14,7 @@
 | 常量（Win32 / 外部 API 字面量） | UPPER_SNAKE | `WM_TIMER`、`WS_POPUP`、`IDC_ARROW`、`SWP_NOSIZE` |
 | 布尔字段 | `_is` / `_has` / `_can` 前缀 | `_isDrawing`、`_hasDragged`、`_canClose` |
 | 模块缩写 | 只首字母大写 | `Fcb`、`Frw`、`Cp`、`Lrw`、`Ui`（非 `FCB` / `UIAccess`） |
+| 音轨枚举 | PascalCase 简写 | `AudioTrack.Sfx` / `Bgm` / `Ui` |
 | 异步方法 | `Async` 后缀 | `CheckUpdateAsync()`、`FadeOutAndCloseAsync()` |
 | P/Invoke 方法 | 保留原生名，不做 Pascal 化 | `Shell_NotifyIcon`、`timeBeginPeriod` |
 | XAML `x:Name` | PascalCase | `SlideTransform`、`ProgressBarFill` |
@@ -29,8 +27,8 @@
 |---|---|---|
 | 命令字符串 | PascalCase，动词开头 | `"ShowWindow"`、`"ApplyProps"`、`"FetchConfig"` |
 | 动作枚举 | PascalCase，不截断单词 | `IpcAction.Destroy`（非 `Dest`） |
-| 模块枚举 | 缩写首字母大写 | `IpcModule.Fcb` / `Frw` / `Cp` / `Lrw` |
-| 线程名字符串 | `模块_UI_Thread` | `"Fcb_UI_Thread"`、`"Cp_UI_Thread"` |
+| 模块枚举 | 缩写首字母大写 | `IpcModule.Fcb` / `Frw` / `Cp` / `Lrw` / `Audio` |
+| 线程名字符串 | `模块_UI_Thread`（音频为 `模块_Thread`） | `"Fcb_UI_Thread"`、`"Cp_UI_Thread"`、`"Audio_Thread"` |
 
 ---
 
@@ -85,6 +83,7 @@
 
 新增功能时先判断归属：涉及用户数据、算法或 IO → `Modules`；仅影响呈现 → `Views`；跨模块基础设施 → `Modules/Common`。
 
+Initializer除了把东西交给其他模块和线程，并唤起模块，不应该从其他地方获得任何内容，所有在Intializer阶段的工作都应该在initializer内完成。
 ---
 
 ## 七、自动化约束

@@ -123,7 +123,7 @@ export function setupNativeBridgeAdapter() {
     },
 
     /**
-     * 打开用户配置目录 (%USERPROFILE%/.blue random/)。
+     * 打开用户配置目录（运行目录 .blue random/）。
      */
     openConfigDir: async () => {
       try {
@@ -175,6 +175,32 @@ export function setupNativeBridgeAdapter() {
       } catch (e) {
         return { ok: false, message: e.message }
       }
+    },
+
+    /**
+     * 从传统用户目录迁移旧配置与数据到运行目录数据目录。
+     * @returns {Promise<{ok: boolean, message: string}>}
+     */
+    migrateOldConfig: async () => {
+      try {
+        const b = getBridge()
+        if (!b) return { ok: false, message: 'Bridge unavailable' }
+        if (typeof b.MigrateOldConfigJson !== 'function') {
+          return { ok: false, message: '当前环境不支持配置迁移' }
+        }
+        const json = await b.MigrateOldConfigJson()
+        return JSON.parse(json || '{}')
+      } catch (e) {
+        return { ok: false, message: e?.message || '迁移失败' }
+      }
+    },
+
+    /**
+     * 注册宿主主动推送配置更新（FetchConfig / OverwriteConfig）时的回调。
+     * @param {(config: object) => void} handler
+     */
+    onConfigUpdated: (handler) => {
+      window.__configUpdatedHandler = handler
     },
 
     /**
@@ -703,6 +729,18 @@ export function setupNativeBridgeAdapter() {
       } catch (e) {
         console.error('[Bridge] getChangelog 失败', e)
       }
+    }
+  }
+
+  // 宿主通过 ExecuteScriptAsync 调用此入口推送最新配置 YAML
+  window.__onConfigUpdated = (yamlText) => {
+    try {
+      const handler = window.__configUpdatedHandler
+      if (typeof handler === 'function' && yamlText) {
+        handler(yaml.load(yamlText))
+      }
+    } catch (e) {
+      console.error('[Bridge] __onConfigUpdated 解析失败', e)
     }
   }
 

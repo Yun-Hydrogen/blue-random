@@ -27,13 +27,14 @@
 - **2. 用途**: 规范化通信协议中的动作语义、模块枚举以及各场景下的强类型传输载荷。
 - **3. 参数**:
   - `IpcAction`: 动作语义（`Init` 初始化、`Destroy` 销毁、`Get` 下行控制/同步、`Post` 上行事件上报）。
-  - `IpcModule`: 模块标识（`Ipc` 核心总线/全局控制、`Fcb` 悬浮按钮、`Frw` 结果演播窗、`Cp` 配置面板、`Lrw` 结果暂留窗）。
+  - `IpcModule`: 模块标识（`Ipc` 核心总线/全局控制、`Fcb` 悬浮按钮、`Frw` 结果演播窗、`Cp` 配置面板、`Lrw` 结果暂留窗、`Audio` 独立音频服务）。
   - `IpcMessage`: 消息主体，包含 `Action`、`Target`、`Command`（命令字字符串）、`Payload`（对象载荷），提供 `IpcMessage.Create(...)` 工厂方法。
   - 核心载荷类：
     - `FcbPositionPayload`: 携带悬浮按钮移动后的 `MonitorNumber`、`PositionX` 与 `PositionY`（均为 `int`）。
     - `FrwShowPayload`: 携带演播窗实际抽取人数 `Amount` 与结果名单 `CalledStudents`。
     - `FrwClosedPayload`: 携带演播窗关闭时的学生名单 `Students` 与用户是否在底部横条主动点击暂留的标识 `KeepResult`。
     - `LrwShowPayload`: 携带暂留窗上一轮抽取学生列表 `CalledStudents` 与抽取完成时间 `DrawnAt`。
+    - `AudioCommandArgs`: 音频服务指令载荷，携带目标音轨 `Track`（`AudioTrack` 枚举）与具体请求 `Payload`（`AudioPlayRequest` / `AudioStopRequest` 等）。
 - **4. 注意事项**:
   - 模块间传输复杂数据优先使用上述强类型载荷，禁止传递包含原生 Win32 句柄或未冻结的 WPF 控件对象。
 

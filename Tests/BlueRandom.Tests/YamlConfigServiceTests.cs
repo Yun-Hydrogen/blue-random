@@ -68,13 +68,15 @@ public class YamlConfigServiceTests
     }
 
     /// <summary>
-    /// 验证数据目录解析定位在当前用户个人主文件夹下的 `.blue random` 目录
+    /// 验证数据目录解析定位在运行目录下的 `.blue random` 目录
     /// </summary>
     [Fact]
-    public void GetUserDataDir_ReturnsDotBlueRandomInUserProfile()
+    public void GetUserDataDir_ReturnsDotBlueRandomInBaseDirectory()
     {
         YamlConfigService.OverrideUserDataDir = null;
-        string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".blue random");
+        // 环境变量可能影响结果，清除以验证默认行为
+        Environment.SetEnvironmentVariable("BLUERANDOM_USER_DATA_DIR", null);
+        string expected = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".blue random");
         string actual = YamlConfigService.GetUserDataDir();
 
         Assert.Equal(expected, actual);

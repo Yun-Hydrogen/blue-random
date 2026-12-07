@@ -6,6 +6,7 @@
 // ==============================================================================
 
 global using BlueRandom.Modules.ApiBridge;
+global using BlueRandom.Modules.AudioProvider;
 global using BlueRandom.Modules.Common;
 global using BlueRandom.Modules.ConfigProvider;
 global using BlueRandom.Modules.Initializer;

@@ -3,6 +3,8 @@
 ## 概述
 `ResourceProvider` 模块位于 `Main/Modules/ResourceProvider`，是 Blue Random 的静态资产全内存缓存托管中心与用户自定义多媒体素材管理引擎。本模块提供零磁盘落盘、零 IO 延迟的 WebUI 前端产物托管、WPF 原生位图与信封素材预加载、GDI+ 私有动态字体表注入（`UI.ttf` 南西新圆体）、用户自定义图标/音频存储去重（`CustomsStore`）以及平滑图标回退解析器（`CustomIconLoader`）。
 
+> 本模块**只负责资源的缓存与检索**，不承担任何主题色提取、配色推导或启动器专属素材的加载——这些属于 Initializer 的启动准备工作（见 [Initializer](./Initializer.md) 的 `LauncherThemeBuilder`）。
+
 ---
 
 ## 功能清单
@@ -15,7 +17,7 @@
   - **返回值** (`void`)。
 - **4. 注意事项**:
   - 必须在 `App.OnStartup` 中优先触发。
-  - 优先从本地磁盘 `Resources/fonts/UI.ttf` 加载；若处于单文件打包独立发布态（本地无物理文件），自动从程序集嵌入清单流中提取至当前用户专属数据缓存目录（`~/.blue random/cache/fonts/UI.ttf`，自带尺寸校验避免重复写盘），并构建带确切物理 Uri 的 `FontFamily`，彻底解决 WPF / DirectWrite 旁路 GDI 内存字体导致结果浮窗回退为微软雅黑的缺陷。
+  - 优先从本地磁盘 `Resources/fonts/UI.ttf` 加载；若处于单文件打包独立发布态（本地无物理文件），自动从程序集嵌入清单流中提取至运行目录数据缓存目录（`.blue random/cache/fonts/UI.ttf`，自带尺寸校验避免重复写盘），并构建带确切物理 Uri 的 `FontFamily`，彻底解决 WPF / DirectWrite 旁路 GDI 内存字体导致结果浮窗回退为微软雅黑的缺陷。
 
 ---
 
@@ -26,7 +28,7 @@
   - `baseDir` (`string`): 应用程序运行基目录。
   - **返回值** (`void`)。
 - **4. 注意事项**:
-  - 自动清理历史上遗留在磁盘 `~/.blue random/webui` 的临时提取目录，保障用户磁盘洁净。
+  - 自动清理历史上遗留在磁盘 `.blue random/webui` 的临时提取目录，保障用户磁盘洁净。
   - 所有加载的 WPF `BitmapImage` 均强制调用 `Freeze()`，不仅大幅提速渲染，而且允许跨 STA 线程（例如 FCB、FRW 独立 UI 线程）自由共享只读。
 
 ---
@@ -58,15 +60,16 @@
 
 ### 5. 用户自定义资源仓储 (`CustomsStore`)
 - **1. 标题**: `CustomsStore`
-- **2. 用途**: 管理用户上传的本地个性化素材（自定义悬浮球图标、抽卡音效、BGM 音频）。持久化存储在 `~/.blue random/customs/{id}.yaml`。
+- **2. 用途**: 管理用户上传的本地个性化素材（自定义悬浮球图标、抽卡音效、BGM 音频）。持久化存储在运行目录 `.blue random/customs/{id}.yaml`。
 - **3. 参数**:
   - `SaveCustom(string fileName, string mimeType, string purpose, string base64, double duration = 0)`: 存储自定义素材并写入 YAML 元数据。
   - `LoadCustom(string customId)`: 按 ID 检索素材实体。
   - `DeleteCustom(string customId)`: 删除素材文件。
   - `GetDataUrl(string customId)` / `ListAllCustoms()` / `CleanBase64(string rawBase64)` / `NormalizePurpose(string? purpose)`: 辅助编解码与用途归一化。
-  - `ConsolidateAndBindLatestResources(RootConfig config)`: 启动时按用途（`icon` / `gachasound` / `bgm`）去重，仅保留最新上传的一份物理文件并自动绑定到配置，同时清理失效引用。
+  - `ConsolidateAndBindLatestResources(RootConfig config)`: 启动时按用途（`icon` / `gachasound` / `bgm`）去重整理，并维护配置引用的一致性。
 - **4. 注意事项**:
   - 素材在落盘前会自动剥离 DataURL 前缀，以纯 Base64 组织；`CustomResourceItem.Bytes` 按需懒解码。
+  - **引用优先保留**：若配置中已显式引用某个资源 ID 且其文件存在，则保留该项并清理同用途其余旧文件；仅当配置未引用或引用已失效时，才回绑到该用途最新上传的资源。此规则避免了"用户在配置面板移除音效后，重启程序又被自动回绑复活"的问题。
   - 结合 `ConsolidateAndBindLatestResources` 防止用户反复上传大容量 BGM 音频时磁盘无限积攒垃圾文件。
 
 ---
@@ -78,4 +81,5 @@
   - `LoadCustomIcon(string? customIconId)` / `ResolveButtonIcon(string? customIconId)`: 传入自定义图标唯一标识符，**返回值** (`ImageSource?`) 为已完成解码、可跨线程共享的安全图标位图。
 - **4. 注意事项**:
   - 解码过程包含完整的 `try-catch` 防护，若用户上传的图像文件损坏或格式不兼容，自动打印警告日志并优雅回退为内置图标，绝不阻塞应用启动或悬浮球呈现。
+
 

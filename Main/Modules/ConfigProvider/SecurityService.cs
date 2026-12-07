@@ -19,7 +19,7 @@ namespace BlueRandom.Modules.ConfigProvider;
 public static class SecurityService
 {
     /// <summary>
-    /// 获取密码哈希特征文件的绝对物理路径（~/.blue random/.SHA256）。
+    /// 获取密码哈希特征文件的绝对物理路径（运行目录 .blue random/.SHA256）。
     /// </summary>
     /// <returns>密码保护文件路径。</returns>
     private static string GetSecurityFilePath()

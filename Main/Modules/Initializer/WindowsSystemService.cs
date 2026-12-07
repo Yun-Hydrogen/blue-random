@@ -56,9 +56,9 @@ public static class WindowsSystemService
     /// <para>
     /// 检索与自愈流程：
     /// 1. 扫描当前工作目录、程序目录及第三方 third_party 候选路径；
-    /// 2. 检查用户数据目录 ~/.blue random/uiaccess.dll；
+    /// 检查用户数据目录（运行目录 .blue random/uiaccess.dll）；
     /// 3. 若物理磁盘均不存在，自动从当前程序集清单嵌入资源（EmbeddedResource）中流式读取，
-    ///    并释放至 ~/.blue random/uiaccess.dll，实现单文件部署模式下的无感运行。
+    ///    并释放至运行目录 .blue random/uiaccess.dll，实现单文件部署模式下的无感运行。
     /// </para>
     /// </summary>
     /// <returns>uiaccess.dll 的绝对路径。</returns>
@@ -83,7 +83,7 @@ public static class WindowsSystemService
             }
         }
 
-        // 检查用户数据目录 ~/.blue random/uiaccess.dll
+        // 检查用户数据目录（运行目录 .blue random/uiaccess.dll）
         string userDataDir = YamlConfigService.GetUserDataDir();
         string userDll = Path.Combine(userDataDir, "uiaccess.dll");
         if (File.Exists(userDll) && new FileInfo(userDll).Length > 0)

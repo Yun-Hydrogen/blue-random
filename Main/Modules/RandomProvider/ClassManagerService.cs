@@ -2,7 +2,7 @@
 // 文件: ClassManagerService.cs
 // 命名空间: BlueRandom.Modules.RandomProvider
 // 作用: 多班级（Roster）花名册持久化管理服务。
-//       在 ~/.blue random/classes 目录下为各班级独立维护 YAML 配置文件，
+//       在运行目录 .blue random/classes 目录下为各班级独立维护 YAML 配置文件，
 //       实现班级增删改查与双向名单智能校准（EnsureInitialized）。
 // ==============================================================================
 
@@ -55,7 +55,7 @@ public static class ClassManagerService
         .Build();
 
     /// <summary>
-    /// 获取并确保存在班级名单存储主目录（~/.blue random/classes）。
+    /// 获取并确保存在班级名单存储主目录（运行目录 .blue random/classes）。
     /// </summary>
     /// <returns>班级目录的绝对物理路径。</returns>
     public static string GetClassesDir()

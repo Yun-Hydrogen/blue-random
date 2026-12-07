@@ -1,7 +1,7 @@
 {
   "name": "blue-random",
-  "version": "26.11.05",
-  "codename": "Momoi",
+  "version": "26.12.02",
+  "codename": "Momoi-kuyaxi",
   "private": true,
   "scripts": {
     "dev": "npm --prefix WebUI run dev",

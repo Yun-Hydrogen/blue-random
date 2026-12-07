@@ -358,8 +358,7 @@ public sealed class DCompResultWindow
     private const double CloseMs = 200;
     private const double CardBaseScale = 152.0 / 264.0;   // 阴影图 264×304 → 显示 152×175
 
-    // 音频
-    private readonly ResultAudioPlayer _audio = new();
+    // 音频由独立音频服务（AudioProvider）经 IPC 统一承载，本窗口不持有播放器
 
     // ========================================================================
     //  4. 生命周期
@@ -469,7 +468,7 @@ public sealed class DCompResultWindow
     {
         StopTickTimer();
         UninstallMouseHook();
-        try { _audio.Dispose(); } catch { }
+        AudioIpc.StopAll();
 
         ReleaseLayers();
         ReleaseSurface();
@@ -503,6 +502,15 @@ public sealed class DCompResultWindow
                 if (msg.Payload is FrwShowPayload showPayload)
                 {
                     DisplayResults(showPayload.CalledStudents, ConfigCache.GetFrwProps());
+                }
+                break;
+
+            case "ApplyProps":
+                // 配置热更新：刷新参数快照并同步当前正在播放的演播音频音量
+                if (msg.Payload is PickResultDialogConfig liveProps)
+                {
+                    _props = liveProps;
+                    AudioIpc.ApplyProps(liveProps);
                 }
                 break;
 
@@ -554,8 +562,35 @@ public sealed class DCompResultWindow
         InstallMouseHook();     // 就绪后全屏点击关闭（低级钩子全局检测）
         ProbeBusyCursor();      // 窗口直接出现在静止光标下时纠正继承的忙光标
 
-        _audio.PlaySfx(_props);
-        _audio.PlayBgm(_props);
+        DispatchAudio();
+    }
+
+    /// <summary>
+    /// 派发演播音效与背景音乐至独立音频服务（IPC），不阻塞渲染线程。
+    /// 开关与资源判空统一交由音频服务处理，渲染侧只负责传达意图。
+    /// </summary>
+    private void DispatchAudio()
+    {
+        int fadeMs = (int)Math.Round(Math.Clamp(_props.BgmFadeDuration, 0.0, 10.0) * 1000);
+
+        AudioIpc.ApplyProps(_props);
+
+        AudioIpc.Play(AudioTrack.Sfx, new AudioPlayRequest
+        {
+            ResourceId = _props.GachaSoundCustomId,
+            BuiltinKey = "button_click.wav",
+            VolumePercent = _props.SoundVolume
+        });
+
+        AudioIpc.Play(AudioTrack.Bgm, new AudioPlayRequest
+        {
+            ResourceId = _props.BgmCustomId,
+            VolumePercent = _props.MusicVolume,
+            FadeInMs = fadeMs,
+            FadeOutMs = fadeMs,
+            Loop = true,
+            StartSeconds = Math.Max(0.0, _props.BgmStartTime)
+        });
     }
 
     /// <summary>
@@ -835,12 +870,11 @@ public sealed class DCompResultWindow
             UpdateClosing(t - _phaseStartMs);
         }
 
-        _audio.Update();
         RenderFrame();
         RefreshCursor();    // 每帧自愈：窗口出现时继承的忙光标不依赖下一次鼠标移动
 
-        // 就绪且 BGM 淡入完成后停止计时（省电）
-        if (_phase == Phase.Ready && !_audio.IsBgmFadingIn && !_audio.IsBgmFadingOut)
+        // 就绪后停止计时（省电）：音频淡变已由独立音频线程以采样时钟推进，与本窗口帧循环无关
+        if (_phase == Phase.Ready)
         {
             _tickTimer?.Change(System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
         }
@@ -1274,7 +1308,7 @@ public sealed class DCompResultWindow
         _canClose = false;
         _hookReady = false;     // 关闭动画期间停止吞点击
         _phaseStartMs = _clock.Elapsed.TotalMilliseconds;
-        _audio.FadeOut();
+        AudioIpc.FadeOut(AudioTrack.Bgm);
         _tickTimer?.Change(0, 16);   // Ready 后计时器已暂停，这里恢复
     }
 
@@ -1297,7 +1331,7 @@ public sealed class DCompResultWindow
 
         SetCursor(ArrowCursor);
         ShowWindow(_hwnd, SW_HIDE);
-        _audio.StopBgmImmediate();
+        AudioIpc.Stop(AudioTrack.Bgm);
         ReleaseLayers();
 
         // 演播结束关闭后，将前台活动焦点精准归还给抽卡前持有焦点的窗口（如 PPT 放映窗口），确保翻页笔翻页无缝响应

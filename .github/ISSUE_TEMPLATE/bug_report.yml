@@ -40,7 +40,7 @@ body:
     id: logs-and-screenshots
     attributes:
       label: 日志及截图
-      description: 请提供运行日志（可从用户目录 `%UserProfile%/.blue random/log.txt` 中提取）或直接拖拽粘贴错误截图
+      description: 请提供运行日志（可从程序所在运行目录 `.blue random/log.txt` 中提取）或直接拖拽粘贴错误截图
       placeholder: 粘贴相关日志片段，或拖拽截图文件至此处...
     validations:
       required: false

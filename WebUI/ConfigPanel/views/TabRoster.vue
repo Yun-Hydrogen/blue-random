@@ -138,8 +138,7 @@
           </div>
         </div>
       </div>
-      <rizui_infobox type="warn" text="请合理、公平地使用权重管理和信封颜色设置" />
-      <rizui_infobox type="error" text="Blue Random 并不推荐对现实的学生们设置不同的信封颜色/分等级，每一位学生都具有自身独特的价值，都应该平等且同样尊重地被对待。" />
+      <rizui_infobox type="info" text="请合理使用权重管理和信封颜色设置" />
     </rizui_card>
 
     <!-- 添加 / 重命名班级 -->
